@@ -1,0 +1,6 @@
+{
+  "name": "Aplikasi Konversi Nilai Rapor",
+  "description": "Aplikasi bantu guru untuk mengonversi nilai asli siswa ke rentang nilai rapor sesuai KKM dan menghitung Nilai Rapor akhir secara otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
