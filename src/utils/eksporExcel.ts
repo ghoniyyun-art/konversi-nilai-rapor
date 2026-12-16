@@ -113,6 +113,8 @@ function bungkusPembulatanExcel(
 function buatFormulaKonversi(
   colAsli: string,
   excelRow: number,
+  excelFirstRow: number,
+  excelLastRow: number,
   metode: MetodeNilaiRapor,
   pembulatan: ModePembulatanBulat,
   isiNolJikaKosong: boolean
@@ -120,21 +122,34 @@ function buatFormulaKonversi(
   const valExpr = isiNolJikaKosong
     ? `IF(${colAsli}${excelRow}="",0,${colAsli}${excelRow})`
     : `${colAsli}${excelRow}`;
+  const colRange = `$${colAsli}$${excelFirstRow}:$${colAsli}$${excelLastRow}`;
+  const minExpr = isiNolJikaKosong
+    ? `IF(COUNT(${colRange})<COUNTA($B$${excelFirstRow}:$B$${excelLastRow}),0,MIN(${colRange}))`
+    : `MIN(${colRange})`;
+  const maxExpr = `MAX(${colRange})`;
 
   // $J$5 = Nilai Tertinggi, $J$6 = KKM
-  const piecewiseExpr = `IF(${valExpr}<$J$6,$J$6,$J$6+(((${valExpr}-$J$6)/(100-$J$6))*($J$5-$J$6)))`;
+  const rawPropExpr = `$J$6+((${valExpr}-${minExpr})/(${maxExpr}-${minExpr}))*($J$5-$J$6)`;
+  const propBulatExpr = `IF(${maxExpr}=${minExpr},$J$6,${bungkusPembulatanExcel(
+    rawPropExpr,
+    pembulatan
+  )})`;
 
-  let expr: string;
+  let exprBulat: string;
   if (metode === 'tanpa_konversi') {
-    expr = valExpr;
+    exprBulat = bungkusPembulatanExcel(valExpr, pembulatan);
   } else if (metode === 'konversi_di_bawah_kkm') {
-    expr = `IF(${valExpr}>=$J$6,${valExpr},$J$6)`;
+    exprBulat = `IF(${valExpr}>=$J$6,${bungkusPembulatanExcel(
+      valExpr,
+      pembulatan
+    )},${propBulatExpr})`;
   } else {
-    expr = piecewiseExpr;
+    exprBulat = propBulatExpr;
   }
 
-  const exprBulat = bungkusPembulatanExcel(expr, pembulatan);
-  return isiNolJikaKosong ? exprBulat : `IF(${colAsli}${excelRow}="","-",${exprBulat})`;
+  return isiNolJikaKosong
+    ? exprBulat
+    : `IF(${colAsli}${excelRow}="","-",${exprBulat})`;
 }
 
 export function eksporKeExcel(
@@ -462,6 +477,8 @@ export function eksporKeExcel(
       const formulaKonv = buatFormulaKonversi(
         colAsli,
         excelRow,
+        excelFirstRow,
+        excelLastRow,
         metode,
         pembulatan,
         isiNolJikaKosong

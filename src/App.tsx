@@ -42,8 +42,8 @@ import {
   buatDefaultIdentitasRapor,
   buatNilaiKosong,
   buatSiswaBaru,
-  hitungHasilSiswa,
   hitungRingkasanStatistik,
+  hitungSemuaHasilSiswa,
   normalisasiNilaiPadaBlur,
 } from './utils/perhitungan';
 
@@ -285,11 +285,9 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [persentase, konversiCfg, daftarSiswa, identitas, opsiEkspor]);
 
-  // Hitung hasil per siswa secara real-time dengan useMemo
+  // Hitung hasil per siswa secara real-time dengan MinAsli & MaxAsli per kolom kelas
   const daftarHasil = useMemo(() => {
-    return daftarSiswa.map((siswa) =>
-      hitungHasilSiswa(siswa, persentase, konversiCfg)
-    );
+    return hitungSemuaHasilSiswa(daftarSiswa, persentase, konversiCfg);
   }, [daftarSiswa, persentase, konversiCfg]);
 
   // Hitung ringkasan statistik kelas secara real-time

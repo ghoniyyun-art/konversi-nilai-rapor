@@ -23,9 +23,9 @@ export const LABEL_METODE_RAPOR: Record<MetodeNilaiRapor, string> = {
 
 export const DESKRIPSI_METODE_RAPOR: Record<MetodeNilaiRapor, string> = {
   konversi_penuh:
-    'Rumus: nilai < KKM langsung menjadi KKM, sedangkan nilai >= KKM dikonversi ke rentang KKM - Nilai Tertinggi.',
+    'Rumus: Nilai terendah di kelas = KKM. Nilai tertinggi di kelas = Nilai Tertinggi. Nilai lain naik proporsional.',
   konversi_di_bawah_kkm:
-    'Nilai asli >= KKM dipakai apa adanya. Nilai asli di bawah KKM langsung menjadi KKM.',
+    'Nilai asli >= KKM dipakai apa adanya. Nilai asli di bawah KKM dikonversi proporsional mulai dari KKM berdasarkan nilai terendah & tertinggi kelas.',
   tanpa_konversi:
     'Nilai rapor dihitung langsung dari nilai asli sesuai bobot persentase tanpa konversi.',
 };
@@ -59,7 +59,7 @@ export function formatCatatanMetodeEkspor(
   const metode = LABEL_METODE_RAPOR[konversiCfg.metodePerhitungan];
   const pembulatan =
     LABEL_PEMBULATAN_BULAT[konversiCfg.pembulatanKonversi ?? 'terdekat'];
-  const teks = `Metode: ${metode}. KKM: ${konversiCfg.kkm}. Rentang konversi: ${konversiCfg.kkm}–${konversiCfg.nilaiTertinggi}. Pembulatan: ${pembulatan}. Bobot: LM ${formatAngkaId(
+  const teks = `Metode: ${metode} (per kolom kelas). KKM: ${konversiCfg.kkm}. Rentang konversi: ${konversiCfg.kkm}–${konversiCfg.nilaiTertinggi}. Pembulatan: ${pembulatan}. Bobot: LM ${formatAngkaId(
     persentase.lm,
     1
   )}%, ASLM ${formatAngkaId(persentase.aslm, 1)}%, ASAS ${formatAngkaId(
@@ -237,13 +237,79 @@ export function normalisasiNilaiPadaBlur(raw: string): string {
   return String(rounded).replace('.', ',');
 }
 
+export interface RentangKolomNilai {
+  minAsli: number;
+  maxAsli: number;
+}
+
+export type PetaRentangKolom = Record<KunciNilai, RentangKolomNilai | null>;
+
 /**
- * Rumus konversi tanpa Nilai Terendah:
- * - Jika Nilai Asli < KKM: Nilai Konversi = KKM
- * - Jika Nilai Asli >= KKM: KKM + (((Nilai Asli - KKM) / (100 - KKM)) * (Nilai Tertinggi - KKM))
+ * Menghitung MinAsli dan MaxAsli untuk setiap kolom nilai (LM1..LM10, ASLM, ASAS)
+ * secara terpisah berdasarkan nilai yang diinput seluruh siswa pada kolom tersebut.
+ */
+export function hitungRentangKolomKelas(
+  daftarSiswa: DataSiswa[],
+  anggapKosongNol: boolean = false
+): PetaRentangKolom {
+  const minMap = {} as Record<KunciNilai, number>;
+  const maxMap = {} as Record<KunciNilai, number>;
+  const hasMap = {} as Record<KunciNilai, boolean>;
+
+  for (const k of SEMUA_KUNCI_NILAI) {
+    minMap[k] = Infinity;
+    maxMap[k] = -Infinity;
+    hasMap[k] = false;
+  }
+
+  for (const siswa of daftarSiswa) {
+    const parsedBaris = {} as Record<KunciNilai, number | null>;
+    let adaNilaiBaris = false;
+
+    for (const k of SEMUA_KUNCI_NILAI) {
+      const parsed = parseNilaiInput(siswa.nilai[k] ?? '');
+      if (!parsed.kosong && parsed.angka !== null) {
+        const clamped = Math.min(100, Math.max(0, parsed.angka));
+        parsedBaris[k] = clamped;
+        adaNilaiBaris = true;
+        hasMap[k] = true;
+        if (clamped < minMap[k]) minMap[k] = clamped;
+        if (clamped > maxMap[k]) maxMap[k] = clamped;
+      } else {
+        parsedBaris[k] = null;
+      }
+    }
+
+    const memilikiData = siswa.nama.trim() !== '' || adaNilaiBaris;
+    if (anggapKosongNol && memilikiData) {
+      for (const k of ['aslm', 'asas'] as const) {
+        if (parsedBaris[k] === null) {
+          hasMap[k] = true;
+          if (0 < minMap[k]) minMap[k] = 0;
+          if (0 > maxMap[k]) maxMap[k] = 0;
+        }
+      }
+    }
+  }
+
+  const peta = {} as PetaRentangKolom;
+  for (const k of SEMUA_KUNCI_NILAI) {
+    peta[k] = hasMap[k]
+      ? { minAsli: minMap[k], maxAsli: maxMap[k] }
+      : null;
+  }
+  return peta;
+}
+
+/**
+ * Rumus konversi berbasis nilai terendah & tertinggi kelas per kolom:
+ * Nilai Konversi = KKM + ((Nilai Asli - MinAsli) / (MaxAsli - MinAsli)) * (Nilai Tertinggi - KKM)
+ * Jika MaxAsli === MinAsli, hasilnya = KKM.
  */
 export function konversiSatuNilai(
   nilaiAsli: number,
+  minAsli: number,
+  maxAsli: number,
   kkm: number,
   nilaiTertinggi: number,
   metode: MetodeNilaiRapor = 'konversi_penuh'
@@ -256,13 +322,13 @@ export function konversiSatuNilai(
     return amanAsli;
   }
 
-  if (amanAsli + 1e-9 < kkm) {
+  const rentangAsli = maxAsli - minAsli;
+  if (!Number.isFinite(rentangAsli) || rentangAsli <= 1e-9) {
     return kkm;
   }
 
-  const pembagiAtas = 100 - kkm;
-  if (pembagiAtas <= 0) return nilaiTertinggi;
-  const hasil = kkm + ((amanAsli - kkm) / pembagiAtas) * (nilaiTertinggi - kkm);
+  const hasil =
+    kkm + ((amanAsli - minAsli) / rentangAsli) * (nilaiTertinggi - kkm);
   return Number.isFinite(hasil) ? hasil : kkm;
 }
 
@@ -285,7 +351,8 @@ export function formatAngkaId(
 export function hitungHasilSiswa(
   siswa: DataSiswa,
   persentase: PengaturanPersentaseData,
-  konversiCfg: PengaturanKonversiData
+  konversiCfg: PengaturanKonversiData,
+  rentangKolom?: PetaRentangKolom
 ): HasilSiswa {
   const persenLM = Number.isFinite(persentase.lm) ? persentase.lm : 0;
   const persenASLM = Number.isFinite(persentase.aslm) ? persentase.aslm : 0;
@@ -352,11 +419,15 @@ export function hitungHasilSiswa(
     };
   }
 
-  const konversiSatuDanBulatkan = (val: number) =>
-    bulatkanKeBilanganBulat(
-      konversiSatuNilai(val, kkm, nilaiTertinggi, metode),
+  const konversiKolomDanBulatkan = (kunci: KunciNilai, val: number) => {
+    const rentang = rentangKolom?.[kunci];
+    const minAsli = rentang ? rentang.minAsli : val;
+    const maxAsli = rentang ? rentang.maxAsli : val;
+    return bulatkanKeBilanganBulat(
+      konversiSatuNilai(val, minAsli, maxAsli, kkm, nilaiTertinggi, metode),
       pembulatan
     );
+  };
 
   // Kumpulkan LM yang terisi (LM kosong tidak ikut rata-rata LM)
   const lmTerisi: number[] = [];
@@ -367,22 +438,22 @@ export function hitungHasilSiswa(
     const val = parsedMap[kLM];
     if (val !== null) {
       lmTerisi.push(val);
-      const kVal = konversiSatuDanBulatkan(val);
+      const kVal = konversiKolomDanBulatkan(kLM, val);
       konversi[kLM] = kVal;
       lmKonversiTerisi.push(kVal);
     }
   }
 
   if (parsedMap.aslm !== null) {
-    konversi.aslm = konversiSatuDanBulatkan(parsedMap.aslm);
+    konversi.aslm = konversiKolomDanBulatkan('aslm', parsedMap.aslm);
   } else if (anggapKosongNol) {
-    konversi.aslm = konversiSatuDanBulatkan(0);
+    konversi.aslm = konversiKolomDanBulatkan('aslm', 0);
   }
 
   if (parsedMap.asas !== null) {
-    konversi.asas = konversiSatuDanBulatkan(parsedMap.asas);
+    konversi.asas = konversiKolomDanBulatkan('asas', parsedMap.asas);
   } else if (anggapKosongNol) {
-    konversi.asas = konversiSatuDanBulatkan(0);
+    konversi.asas = konversiKolomDanBulatkan('asas', 0);
   }
 
   const lengkapSecaraKomponen =
@@ -428,7 +499,7 @@ export function hitungHasilSiswa(
       nilaiASAS * persenASAS) /
     100;
 
-  const nilaiKonvNol = konversiSatuDanBulatkan(0);
+  const nilaiKonvNol = metode === 'tanpa_konversi' ? 0 : bulatkanKeBilanganBulat(kkm, pembulatan);
   const rataRataLMKonversi =
     lmKonversiTerisi.length > 0
       ? lmKonversiTerisi.reduce((acc, v) => acc + v, 0) / lmKonversiTerisi.length
@@ -468,6 +539,20 @@ export function hitungHasilSiswa(
     perluRemedial,
     adaNilaiTidakValid,
   };
+}
+
+export function hitungSemuaHasilSiswa(
+  daftarSiswa: DataSiswa[],
+  persentase: PengaturanPersentaseData,
+  konversiCfg: PengaturanKonversiData
+): HasilSiswa[] {
+  const rentangKolom = hitungRentangKolomKelas(
+    daftarSiswa,
+    Boolean(konversiCfg.anggapKosongNol)
+  );
+  return daftarSiswa.map((siswa) =>
+    hitungHasilSiswa(siswa, persentase, konversiCfg, rentangKolom)
+  );
 }
 
 export function hitungRingkasanStatistik(

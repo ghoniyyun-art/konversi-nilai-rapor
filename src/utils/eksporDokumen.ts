@@ -138,6 +138,8 @@ function bungkusPembulatanExcel(
 function buatFormulaKonversiExcel(
   colAsli: string,
   excelRow: number,
+  excelFirstRow: number,
+  excelLastRow: number,
   metode: MetodeNilaiRapor,
   pembulatan: ModePembulatanBulat,
   isiNolJikaKosong: boolean
@@ -145,20 +147,30 @@ function buatFormulaKonversiExcel(
   const valExpr = isiNolJikaKosong
     ? `IF(${colAsli}${excelRow}="",0,${colAsli}${excelRow})`
     : `${colAsli}${excelRow}`;
+  const colRange = `$${colAsli}$${excelFirstRow}:$${colAsli}$${excelLastRow}`;
+  const minExpr = isiNolJikaKosong
+    ? `IF(COUNTBLANK(${colRange})>0,0,MIN(${colRange}))`
+    : `MIN(${colRange})`;
+  const maxExpr = `MAX(${colRange})`;
 
   // Pengaturan!$B$10 = Nilai Tertinggi, $B$11 = KKM
-  const piecewiseExpr = `IF(${valExpr}<Pengaturan!$B$11,Pengaturan!$B$11,Pengaturan!$B$11+(((${valExpr}-Pengaturan!$B$11)/(100-Pengaturan!$B$11))*(Pengaturan!$B$10-Pengaturan!$B$11)))`;
+  const rawPropExpr = `Pengaturan!$B$11+((${valExpr}-${minExpr})/(${maxExpr}-${minExpr}))*(Pengaturan!$B$10-Pengaturan!$B$11)`;
+  const propBulatExpr = `IF(${maxExpr}=${minExpr},Pengaturan!$B$11,${bungkusPembulatanExcel(
+    rawPropExpr,
+    pembulatan
+  )})`;
 
-  let exprKonv: string;
+  let exprBulat: string;
   if (metode === 'tanpa_konversi') {
-    exprKonv = valExpr;
+    exprBulat = bungkusPembulatanExcel(valExpr, pembulatan);
   } else if (metode === 'konversi_di_bawah_kkm') {
-    exprKonv = `IF(${valExpr}>=Pengaturan!$B$11,${valExpr},Pengaturan!$B$11)`;
+    exprBulat = `IF(${valExpr}>=Pengaturan!$B$11,${bungkusPembulatanExcel(
+      valExpr,
+      pembulatan
+    )},${propBulatExpr})`;
   } else {
-    exprKonv = piecewiseExpr;
+    exprBulat = propBulatExpr;
   }
-
-  const exprBulat = bungkusPembulatanExcel(exprKonv, pembulatan);
 
   if (isiNolJikaKosong) {
     return exprBulat;
@@ -554,6 +566,8 @@ export function eksporDokumenExcel(
           const formulaKonv = buatFormulaKonversiExcel(
             colAsli,
             excelRow,
+            excelFirstDataRow,
+            excelLastDataRow,
             metode,
             pembulatan,
             isiNolJikaKosong

@@ -161,12 +161,14 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
       <div className="mt-4 pt-3 border-t border-amber-300/80 flex flex-wrap items-center justify-between gap-2">
         {rentangValid ? (
           <>
-            <p className="text-xs sm:text-sm font-medium text-amber-950 tabular-nums">
-              &lt; KKM: = {nilai.kkm} | &gt;= KKM: {nilai.kkm}-{nilai.nilaiTertinggi}
+            <p className="text-xs sm:text-sm font-medium text-amber-950">
+              Nilai Terendah Kelas -&gt; KKM | Nilai Tertinggi Kelas -&gt; Nilai Tertinggi
             </p>
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 tabular-nums">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>KKM {nilai.kkm}</span>
+              <span>
+                KKM {nilai.kkm} · Maks {nilai.nilaiTertinggi}
+              </span>
             </span>
           </>
         ) : (
