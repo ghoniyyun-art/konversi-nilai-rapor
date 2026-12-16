@@ -8,12 +8,14 @@ import {
   HasilSiswa,
   IdentitasRaporData,
   MetodeNilaiRapor,
+  ModePembulatanBulat,
   OpsiEksporDokumen,
   PengaturanKonversiData,
   PengaturanPersentaseData,
 } from '../types/rapor';
 import {
   LABEL_METODE_RAPOR,
+  LABEL_PEMBULATAN_BULAT,
   apakahBarisSiswaKosong,
   buatNamaFileEkspor,
   formatAngkaId,
@@ -120,29 +122,48 @@ function setSelFormula(
   ws[ref] = cell;
 }
 
+function bungkusPembulatanExcel(
+  expr: string,
+  pembulatan: ModePembulatanBulat
+): string {
+  if (pembulatan === 'ke_atas') {
+    return `ROUNDUP(ROUND(${expr},9),0)`;
+  }
+  if (pembulatan === 'ke_bawah') {
+    return `ROUNDDOWN(ROUND(${expr},9),0)`;
+  }
+  return `ROUND(${expr},0)`;
+}
+
 function buatFormulaKonversiExcel(
   colAsli: string,
   excelRow: number,
   metode: MetodeNilaiRapor,
+  pembulatan: ModePembulatanBulat,
   isiNolJikaKosong: boolean
 ): string {
   const valExpr = isiNolJikaKosong
     ? `IF(${colAsli}${excelRow}="",0,${colAsli}${excelRow})`
     : `${colAsli}${excelRow}`;
 
+  // Pengaturan!$B$10 = Nilai Tertinggi, $B$11 = KKM
+  const piecewiseExpr = `IF(${valExpr}<Pengaturan!$B$11,Pengaturan!$B$11,Pengaturan!$B$11+(((${valExpr}-Pengaturan!$B$11)/(100-Pengaturan!$B$11))*(Pengaturan!$B$10-Pengaturan!$B$11)))`;
+
   let exprKonv: string;
   if (metode === 'tanpa_konversi') {
     exprKonv = valExpr;
   } else if (metode === 'konversi_di_bawah_kkm') {
-    exprKonv = `IF(${valExpr}>=Pengaturan!$B$11,${valExpr},Pengaturan!$B$11+((${valExpr}/100)*(Pengaturan!$B$10-Pengaturan!$B$11)))`;
+    exprKonv = `IF(${valExpr}>=Pengaturan!$B$11,${valExpr},Pengaturan!$B$11)`;
   } else {
-    exprKonv = `Pengaturan!$B$11+((${valExpr}/100)*(Pengaturan!$B$10-Pengaturan!$B$11))`;
+    exprKonv = piecewiseExpr;
   }
 
+  const exprBulat = bungkusPembulatanExcel(exprKonv, pembulatan);
+
   if (isiNolJikaKosong) {
-    return exprKonv;
+    return exprBulat;
   }
-  return `IF(${colAsli}${excelRow}="","-",${exprKonv})`;
+  return `IF(${colAsli}${excelRow}="","-",${exprBulat})`;
 }
 
 function unduhBlob(blob: Blob, namaFile: string) {
@@ -221,6 +242,7 @@ export function eksporDokumenExcel(
   const isRingkas = opsi.formatIsi === 'ringkas';
   const tampilAsliDanKet = !isRingkas || opsi.sertakanAsliDanKeterangan;
   const metode = konversiCfg.metodePerhitungan;
+  const pembulatan = konversiCfg.pembulatanKonversi ?? 'terdekat';
   const anggapKosongNol = Boolean(konversiCfg.anggapKosongNol);
   const totalPersen = persentase.lm + persentase.aslm + persentase.asas;
 
@@ -237,15 +259,16 @@ export function eksporDokumenExcel(
     [],
     ['RENTANG & METODE NILAI KONVERSI', 'Nilai'],
     ['Nilai Tertinggi', konversiCfg.nilaiTertinggi], // row 10 -> B10
-    ['Nilai Terendah (KKM)', konversiCfg.nilaiTerendah], // row 11 -> B11
+    ['KKM', konversiCfg.kkm], // row 11 -> B11
     ['Metode Nilai Rapor', LABEL_METODE_RAPOR[metode]], // row 12 -> B12
-    ['Anggap nilai kosong = 0', anggapKosongNol ? 'Ya' : 'Tidak'], // row 13 -> B13
+    ['Pembulatan Nilai Konversi', LABEL_PEMBULATAN_BULAT[pembulatan]], // row 13 -> B13
+    ['Anggap nilai kosong = 0', anggapKosongNol ? 'Ya' : 'Tidak'], // row 14 -> B14
     [],
     ['BATAS PREDIKAT NILAI RAPOR', 'Batas Minimum'],
-    ['Predikat A (Sangat Baik)', opsi.predikat.batasA], // row 16 -> B16
-    ['Predikat B (Baik)', opsi.predikat.batasB], // row 17 -> B17
-    ['Predikat C (Cukup / KKM)', konversiCfg.nilaiTerendah], // row 18 -> B18
-    ['Predikat D (Perlu Bimbingan)', `< ${konversiCfg.nilaiTerendah}`],
+    ['Predikat A (Sangat Baik)', opsi.predikat.batasA], // row 17 -> B17
+    ['Predikat B (Baik)', opsi.predikat.batasB], // row 18 -> B18
+    ['Predikat C (Cukup / KKM)', konversiCfg.kkm], // row 19 -> B19
+    ['Predikat D (Perlu Bimbingan)', `< ${konversiCfg.kkm}`],
   ];
 
   const wsPengaturan = XLSX.utils.aoa_to_sheet(aoaPengaturan);
@@ -253,7 +276,7 @@ export function eksporDokumenExcel(
   (wsPengaturan['B5'] as StyledCell).z = fmtPct(persentase.aslm);
   (wsPengaturan['B6'] as StyledCell).z = fmtPct(persentase.asas);
   setSelFormula(wsPengaturan, 6, 1, 'SUM(B4:B6)', totalPersen / 100, fmtPct(totalPersen));
-  setSelFormula(wsPengaturan, 17, 1, 'B11', konversiCfg.nilaiTerendah);
+  setSelFormula(wsPengaturan, 18, 1, 'B11', konversiCfg.kkm);
 
   wsPengaturan['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
   terapkanGayaRentang(wsPengaturan, 0, 0, 0, 1, {
@@ -262,7 +285,7 @@ export function eksporDokumenExcel(
     alignment: { horizontal: 'center', vertical: 'center' },
   });
 
-  [2, 8, 14].forEach((r) => {
+  [2, 8, 15].forEach((r) => {
     terapkanGayaRentang(wsPengaturan, r, 0, r, 1, {
       fill: { patternType: 'solid', fgColor: { rgb: 'FEF08A' } },
       font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
@@ -270,7 +293,7 @@ export function eksporDokumenExcel(
     });
   });
 
-  [3, 4, 5, 6, 9, 10, 11, 12, 15, 16, 17, 18].forEach((r) => {
+  [3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 18, 19].forEach((r) => {
     terapkanGayaSel(wsPengaturan, r, 0, {
       fill: { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } },
       font: { name: 'Calibri', sz: 10, bold: r === 6, color: { rgb: '0F172A' } },
@@ -279,7 +302,7 @@ export function eksporDokumenExcel(
     terapkanGayaSel(wsPengaturan, r, 1, {
       fill: {
         patternType: 'solid',
-        fgColor: { rgb: r <= 12 ? 'FEF9C3' : 'F8FAFC' },
+        fgColor: { rgb: r <= 13 ? 'FEF9C3' : 'F8FAFC' },
       },
       font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
       alignment: { horizontal: 'center', vertical: 'center' },
@@ -408,7 +431,7 @@ export function eksporDokumenExcel(
     const ketVal = formatTeksKeterangan(hasil?.statusKeterangan ?? 'kosong');
     const predikatVal = hitungPredikat(
       belumLengkap ? null : hasil?.nilaiRapor ?? null,
-      konversiCfg.nilaiTerendah,
+      konversiCfg.kkm,
       opsi.predikat
     );
 
@@ -521,7 +544,7 @@ export function eksporDokumenExcel(
       const belumLengkap = hasil?.belumLengkap ?? false;
 
       if (!isRingkas) {
-        // Rumus Nilai Konversi (P..AA) presisi penuh, tampil 1 desimal ('0.0')
+        // Rumus Nilai Konversi (P..AA) bilangan bulat tanpa desimal ('0')
         for (let i = 0; i < 12; i++) {
           const colAsli = XLSX.utils.encode_col(3 + i);
           const k = keysNilai[i];
@@ -532,9 +555,10 @@ export function eksporDokumenExcel(
             colAsli,
             excelRow,
             metode,
+            pembulatan,
             isiNolJikaKosong
           );
-          setSelFormula(ws, r, 15 + i, formulaKonv, cached, '0.0');
+          setSelFormula(ws, r, 15 + i, formulaKonv, cached, '0');
         }
 
         // Kolom AB (27): Nilai Asli Total (1 desimal)
@@ -549,7 +573,7 @@ export function eksporDokumenExcel(
           : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",(AVERAGE(D${excelRow}:M${excelRow})*Pengaturan!$B$4)+(N${excelRow}*Pengaturan!$B$5)+(O${excelRow}*Pengaturan!$B$6))`;
         setSelFormula(ws, r, 27, formulaAsliTotal, cachedAsliTotal, '0.0');
 
-        // Kolom AC (28): Nilai Rapor (ROUND di langkah terakhir saja!)
+        // Kolom AC (28): Nilai Rapor (dibulatkan ke bilangan bulat sesuai mode)
         const cachedRapor =
           !belumLengkap &&
           hasil?.nilaiRapor !== null &&
@@ -558,9 +582,13 @@ export function eksporDokumenExcel(
             : '-';
         const konvNolExpr =
           metode === 'tanpa_konversi' ? '0' : 'Pengaturan!$B$11';
+        const raporRataExpr = anggapKosongNol
+          ? `(IF(COUNT(P${excelRow}:Y${excelRow})>0,AVERAGE(P${excelRow}:Y${excelRow}),${konvNolExpr})*Pengaturan!$B$4)+(Z${excelRow}*Pengaturan!$B$5)+(AA${excelRow}*Pengaturan!$B$6)`
+          : `(AVERAGE(P${excelRow}:Y${excelRow})*Pengaturan!$B$4)+(Z${excelRow}*Pengaturan!$B$5)+(AA${excelRow}*Pengaturan!$B$6)`;
+        const raporBulatExpr = bungkusPembulatanExcel(raporRataExpr, pembulatan);
         const formulaRapor = anggapKosongNol
-          ? `IF(AND(COUNT(D${excelRow}:O${excelRow})=0,B${excelRow}=""),"-",ROUND((IF(COUNT(P${excelRow}:Y${excelRow})>0,AVERAGE(P${excelRow}:Y${excelRow}),${konvNolExpr})*Pengaturan!$B$4)+(Z${excelRow}*Pengaturan!$B$5)+(AA${excelRow}*Pengaturan!$B$6),0))`
-          : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",ROUND((AVERAGE(P${excelRow}:Y${excelRow})*Pengaturan!$B$4)+(Z${excelRow}*Pengaturan!$B$5)+(AA${excelRow}*Pengaturan!$B$6),0))`;
+          ? `IF(AND(COUNT(D${excelRow}:O${excelRow})=0,B${excelRow}=""),"-",${raporBulatExpr})`
+          : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",${raporBulatExpr})`;
         setSelFormula(ws, r, 28, formulaRapor, cachedRapor, '0');
 
         // Kolom AD (29): Keterangan berdasarkan Nilai Asli Total vs KKM
@@ -572,11 +600,11 @@ export function eksporDokumenExcel(
       if (tampilPredikat && colPredIdx >= 0) {
         const predCached = hitungPredikat(
           belumLengkap ? null : hasil?.nilaiRapor ?? null,
-          konversiCfg.nilaiTerendah,
+          konversiCfg.kkm,
           opsi.predikat
         );
         const refRapor = `${colRaporLetter}${excelRow}`;
-        const formulaPred = `IF(${refRapor}="-","-",IF(${refRapor}>=Pengaturan!$B$16,"A",IF(${refRapor}>=Pengaturan!$B$17,"B",IF(${refRapor}>=Pengaturan!$B$11,"C","D"))))`;
+        const formulaPred = `IF(${refRapor}="-","-",IF(${refRapor}>=Pengaturan!$B$17,"A",IF(${refRapor}>=Pengaturan!$B$18,"B",IF(${refRapor}>=Pengaturan!$B$11,"C","D"))))`;
         setSelFormula(ws, r, colPredIdx, formulaPred, predCached);
       }
     });
@@ -776,7 +804,7 @@ export function eksporDokumenExcel(
           alignment: { horizontal: 'center', vertical: 'center' },
           border: BORDER_HITAM_TIPIS,
         },
-        '0.0'
+        '0'
       );
     }
 
@@ -1117,7 +1145,7 @@ export function eksporDokumenPDF(
     const perluRemedial = hasil?.perluRemedial ?? false;
     const predikat = hitungPredikat(
       belumLengkap ? null : hasil?.nilaiRapor ?? null,
-      konversiCfg.nilaiTerendah,
+      konversiCfg.kkm,
       opsi.predikat
     );
 
@@ -1172,7 +1200,7 @@ export function eksporDokumenPDF(
     const konvCols: CellInput[] = keysNilai.map((k) => {
       const kVal = hasil?.konversi[k] ?? null;
       return {
-        content: kVal === null ? '-' : formatAngkaId(kVal, 1),
+        content: kVal === null ? '-' : formatAngkaId(kVal, 0),
         styles: { fillColor: [254, 249, 195] as [number, number, number] },
       };
     });
@@ -1453,7 +1481,7 @@ export function eksporDokumenCSV(
         row.push(
           hitungPredikat(
             belumLengkap ? null : hasil?.nilaiRapor ?? null,
-            konversiCfg.nilaiTerendah,
+            konversiCfg.kkm,
             opsi.predikat
           )
         );
@@ -1493,7 +1521,7 @@ export function eksporDokumenCSV(
       });
       const konvVals = keysNilai.map((k) => {
         const kVal = hasil?.konversi[k] ?? null;
-        return kVal === null ? '-' : formatAngkaId(kVal, 1);
+        return kVal === null ? '-' : formatAngkaId(kVal, 0);
       });
       const asliTotal =
         !belumLengkap &&
@@ -1523,7 +1551,7 @@ export function eksporDokumenCSV(
         row.push(
           hitungPredikat(
             belumLengkap ? null : hasil?.nilaiRapor ?? null,
-            konversiCfg.nilaiTerendah,
+            konversiCfg.kkm,
             opsi.predikat
           )
         );

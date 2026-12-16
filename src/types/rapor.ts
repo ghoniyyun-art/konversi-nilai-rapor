@@ -8,6 +8,8 @@ export type MetodeNilaiRapor =
   | 'konversi_di_bawah_kkm'
   | 'tanpa_konversi';
 
+export type ModePembulatanBulat = 'terdekat' | 'ke_atas' | 'ke_bawah';
+
 export type StatusKeteranganRapor =
   | 'kosong'
   | 'belum_lengkap'
@@ -38,8 +40,9 @@ export interface PengaturanPersentaseData {
 }
 
 export interface PengaturanKonversiData {
+  kkm: number;
   nilaiTertinggi: number;
-  nilaiTerendah: number;
+  pembulatanKonversi: ModePembulatanBulat;
   metodePerhitungan: MetodeNilaiRapor;
   anggapKosongNol: boolean;
 }
@@ -121,8 +124,9 @@ export const DEFAULT_PERSENTASE: PengaturanPersentaseData = {
 };
 
 export const DEFAULT_KONVERSI: PengaturanKonversiData = {
+  kkm: 70,
   nilaiTertinggi: 90,
-  nilaiTerendah: 70,
+  pembulatanKonversi: 'terdekat',
   metodePerhitungan: 'konversi_penuh',
   anggapKosongNol: false,
 };

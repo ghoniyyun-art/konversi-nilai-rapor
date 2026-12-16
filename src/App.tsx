@@ -115,17 +115,25 @@ function muatDataAwal(): DataTersimpan {
     };
 
     const metodeSaved = parsed.konversi?.metodePerhitungan;
+    const pembulatanSaved = parsed.konversi?.pembulatanKonversi;
+    const punyaKkmTersimpan =
+      typeof parsed.konversi?.kkm === 'number' &&
+      Number.isFinite(parsed.konversi.kkm);
     const konversi: PengaturanKonversiData = {
       nilaiTertinggi:
         typeof parsed.konversi?.nilaiTertinggi === 'number' &&
         Number.isFinite(parsed.konversi.nilaiTertinggi)
           ? parsed.konversi.nilaiTertinggi
           : DEFAULT_KONVERSI.nilaiTertinggi,
-      nilaiTerendah:
-        typeof parsed.konversi?.nilaiTerendah === 'number' &&
-        Number.isFinite(parsed.konversi.nilaiTerendah)
-          ? parsed.konversi.nilaiTerendah
-          : DEFAULT_KONVERSI.nilaiTerendah,
+      kkm: punyaKkmTersimpan
+        ? (parsed.konversi!.kkm as number)
+        : DEFAULT_KONVERSI.kkm,
+      pembulatanKonversi:
+        pembulatanSaved === 'ke_atas' ||
+        pembulatanSaved === 'ke_bawah' ||
+        pembulatanSaved === 'terdekat'
+          ? pembulatanSaved
+          : DEFAULT_KONVERSI.pembulatanKonversi,
       metodePerhitungan:
         metodeSaved === 'konversi_di_bawah_kkm' ||
         metodeSaved === 'tanpa_konversi'
@@ -427,7 +435,7 @@ export default function App() {
     setKonversiCfg({ ...DEFAULT_KONVERSI });
     setDaftarSiswa((prev) => buatDataContoh(prev.length));
     setDialogContohTerbuka(false);
-    tampilkanToast('Data contoh berhasil diisikan (termasuk contoh 60 → 82)');
+    tampilkanToast('Data contoh berhasil diisikan');
   }, [tampilkanToast]);
 
   const handleMintaIsiContoh = useCallback(() => {
@@ -599,7 +607,7 @@ export default function App() {
         <div className="no-print">
           <RingkasanStatistik
             statistik={statistik}
-            kkm={konversiCfg.nilaiTerendah}
+            kkm={konversiCfg.kkm}
           />
         </div>
 
@@ -620,8 +628,12 @@ export default function App() {
           <TabelNilai
             daftarSiswa={daftarSiswa}
             daftarHasil={daftarHasil}
-            kkm={konversiCfg.nilaiTerendah}
+            kkm={konversiCfg.kkm}
             metodePerhitungan={konversiCfg.metodePerhitungan}
+            pembulatanKonversi={konversiCfg.pembulatanKonversi}
+            onUbahPembulatanKonversi={(pembulatanKonversi) =>
+              setKonversiCfg((prev) => ({ ...prev, pembulatanKonversi }))
+            }
             anggapKosongNol={konversiCfg.anggapKosongNol}
             onUbahNama={handleUbahNama}
             onUbahLP={handleUbahLP}

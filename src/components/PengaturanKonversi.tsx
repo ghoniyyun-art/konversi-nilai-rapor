@@ -21,10 +21,10 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
   nilai,
   onChange,
 }) => {
-  const rentangValid = nilai.nilaiTertinggi > nilai.nilaiTerendah;
+  const rentangValid = nilai.kkm < nilai.nilaiTertinggi;
 
   const handleUbahAngka = (
-    kunci: 'nilaiTertinggi' | 'nilaiTerendah',
+    kunci: 'kkm' | 'nilaiTertinggi',
     raw: string
   ) => {
     const bersih = raw.replace(',', '.');
@@ -56,11 +56,35 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
         </h2>
 
         <div className="space-y-3">
+          {/* 2 Input: KKM & Nilai Tertinggi */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex sm:flex-col sm:items-stretch items-center justify-between gap-1.5">
+              <label
+                htmlFor="input-kkm"
+                className="text-xs sm:text-sm font-medium text-amber-950"
+              >
+                KKM
+              </label>
+              <input
+                id="input-kkm"
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                value={nilai.kkm}
+                onChange={(e) => handleUbahAngka('kkm', e.target.value)}
+                className={`w-24 sm:w-full h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border rounded-lg text-slate-900 focus:outline-none focus:ring-2 ${
+                  rentangValid
+                    ? 'border-amber-400 focus:ring-indigo-600 focus:border-indigo-600'
+                    : 'border-red-500 focus:ring-red-600'
+                }`}
+              />
+            </div>
+
+            <div className="flex sm:flex-col sm:items-stretch items-center justify-between gap-1.5">
               <label
                 htmlFor="input-nilai-tertinggi"
-                className="text-sm font-medium text-amber-950"
+                className="text-xs sm:text-sm font-medium text-amber-950"
               >
                 Nilai Tertinggi
               </label>
@@ -72,30 +96,7 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
                 step="any"
                 value={nilai.nilaiTertinggi}
                 onChange={(e) => handleUbahAngka('nilaiTertinggi', e.target.value)}
-                className={`w-22 h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border rounded-lg text-slate-900 focus:outline-none focus:ring-2 ${
-                  rentangValid
-                    ? 'border-amber-400 focus:ring-indigo-600 focus:border-indigo-600'
-                    : 'border-red-500 focus:ring-red-600'
-                }`}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="input-nilai-terendah"
-                className="text-sm font-medium text-amber-950"
-              >
-                Nilai Terendah
-              </label>
-              <input
-                id="input-nilai-terendah"
-                type="number"
-                min={0}
-                max={100}
-                step="any"
-                value={nilai.nilaiTerendah}
-                onChange={(e) => handleUbahAngka('nilaiTerendah', e.target.value)}
-                className={`w-22 h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border rounded-lg text-slate-900 focus:outline-none focus:ring-2 ${
+                className={`w-24 sm:w-full h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border rounded-lg text-slate-900 focus:outline-none focus:ring-2 ${
                   rentangValid
                     ? 'border-amber-400 focus:ring-indigo-600 focus:border-indigo-600'
                     : 'border-red-500 focus:ring-red-600'
@@ -158,22 +159,23 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
       </div>
 
       <div className="mt-4 pt-3 border-t border-amber-300/80 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-amber-950">Nilai Terendah = KKM</p>
-
         {rentangValid ? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 tabular-nums">
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>
-              Rentang {nilai.nilaiTerendah}–{nilai.nilaiTertinggi}
+          <>
+            <p className="text-xs sm:text-sm font-medium text-amber-950 tabular-nums">
+              &lt; KKM: = {nilai.kkm} | &gt;= KKM: {nilai.kkm}-{nilai.nilaiTertinggi}
+            </p>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 tabular-nums">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>KKM {nilai.kkm}</span>
             </span>
-          </span>
+          </>
         ) : (
           <span
             role="alert"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-red-700"
           >
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Nilai Tertinggi harus lebih besar dari Nilai Terendah</span>
+            <span>Nilai Tertinggi harus lebih besar dari KKM</span>
           </span>
         )}
       </div>

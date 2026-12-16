@@ -6,6 +6,7 @@ import {
   JUMLAH_BARIS_AWAL,
   KunciNilai,
   MetodeNilaiRapor,
+  ModePembulatanBulat,
   PengaturanKonversiData,
   PengaturanPersentaseData,
   PengaturanPredikatData,
@@ -22,19 +23,43 @@ export const LABEL_METODE_RAPOR: Record<MetodeNilaiRapor, string> = {
 
 export const DESKRIPSI_METODE_RAPOR: Record<MetodeNilaiRapor, string> = {
   konversi_penuh:
-    'Semua nilai dikonversi ke rentang Nilai Terendah–Nilai Tertinggi memakai rumus: Terendah + (Nilai Asli/100 × (Tertinggi − Terendah)).',
+    'Rumus: nilai < KKM langsung menjadi KKM, sedangkan nilai >= KKM dikonversi ke rentang KKM - Nilai Tertinggi.',
   konversi_di_bawah_kkm:
-    'Nilai asli ≥ KKM dipakai apa adanya. Nilai asli di bawah KKM dikonversi ke rentang Nilai Terendah–Nilai Tertinggi.',
+    'Nilai asli >= KKM dipakai apa adanya. Nilai asli di bawah KKM langsung menjadi KKM.',
   tanpa_konversi:
     'Nilai rapor dihitung langsung dari nilai asli sesuai bobot persentase tanpa konversi.',
 };
+
+export const LABEL_PEMBULATAN_BULAT: Record<ModePembulatanBulat, string> = {
+  terdekat: 'Bilangan Bulat Terdekat',
+  ke_atas: 'Bulat Ke Atas',
+  ke_bawah: 'Bulat Ke Bawah',
+};
+
+export function bulatkanKeBilanganBulat(
+  nilai: number,
+  mode: ModePembulatanBulat = 'terdekat'
+): number {
+  if (!Number.isFinite(nilai)) return 0;
+  let hasil: number;
+  if (mode === 'ke_atas') {
+    hasil = Math.ceil(nilai - 1e-9);
+  } else if (mode === 'ke_bawah') {
+    hasil = Math.floor(nilai + 1e-9);
+  } else {
+    hasil = Math.floor(nilai + 0.5 + 1e-9);
+  }
+  return Object.is(hasil, -0) ? 0 : hasil;
+}
 
 export function formatCatatanMetodeEkspor(
   persentase: PengaturanPersentaseData,
   konversiCfg: PengaturanKonversiData
 ): string {
   const metode = LABEL_METODE_RAPOR[konversiCfg.metodePerhitungan];
-  const teks = `Metode: ${metode}. Rentang: ${konversiCfg.nilaiTerendah}–${konversiCfg.nilaiTertinggi}. KKM: ${konversiCfg.nilaiTerendah}. Bobot: LM ${formatAngkaId(
+  const pembulatan =
+    LABEL_PEMBULATAN_BULAT[konversiCfg.pembulatanKonversi ?? 'terdekat'];
+  const teks = `Metode: ${metode}. KKM: ${konversiCfg.kkm}. Rentang konversi: ${konversiCfg.kkm}–${konversiCfg.nilaiTertinggi}. Pembulatan: ${pembulatan}. Bobot: LM ${formatAngkaId(
     persentase.lm,
     1
   )}%, ASLM ${formatAngkaId(persentase.aslm, 1)}%, ASAS ${formatAngkaId(
@@ -212,9 +237,14 @@ export function normalisasiNilaiPadaBlur(raw: string): string {
   return String(rounded).replace('.', ',');
 }
 
+/**
+ * Rumus konversi tanpa Nilai Terendah:
+ * - Jika Nilai Asli < KKM: Nilai Konversi = KKM
+ * - Jika Nilai Asli >= KKM: KKM + (((Nilai Asli - KKM) / (100 - KKM)) * (Nilai Tertinggi - KKM))
+ */
 export function konversiSatuNilai(
   nilaiAsli: number,
-  nilaiTerendah: number,
+  kkm: number,
   nilaiTertinggi: number,
   metode: MetodeNilaiRapor = 'konversi_penuh'
 ): number {
@@ -222,12 +252,18 @@ export function konversiSatuNilai(
   if (metode === 'tanpa_konversi') {
     return amanAsli;
   }
-  if (metode === 'konversi_di_bawah_kkm' && amanAsli + 1e-9 >= nilaiTerendah) {
+  if (metode === 'konversi_di_bawah_kkm' && amanAsli + 1e-9 >= kkm) {
     return amanAsli;
   }
-  const rentang = nilaiTertinggi - nilaiTerendah;
-  const hasil = nilaiTerendah + (amanAsli / 100) * rentang;
-  return Number.isFinite(hasil) ? hasil : 0;
+
+  if (amanAsli + 1e-9 < kkm) {
+    return kkm;
+  }
+
+  const pembagiAtas = 100 - kkm;
+  if (pembagiAtas <= 0) return nilaiTertinggi;
+  const hasil = kkm + ((amanAsli - kkm) / pembagiAtas) * (nilaiTertinggi - kkm);
+  return Number.isFinite(hasil) ? hasil : kkm;
 }
 
 export function formatAngkaId(
@@ -255,13 +291,12 @@ export function hitungHasilSiswa(
   const persenASLM = Number.isFinite(persentase.aslm) ? persentase.aslm : 0;
   const persenASAS = Number.isFinite(persentase.asas) ? persentase.asas : 0;
 
-  const nilaiTerendah = Number.isFinite(konversiCfg.nilaiTerendah)
-    ? konversiCfg.nilaiTerendah
-    : 0;
+  const kkm = Number.isFinite(konversiCfg.kkm) ? konversiCfg.kkm : 70;
   const nilaiTertinggi = Number.isFinite(konversiCfg.nilaiTertinggi)
     ? konversiCfg.nilaiTertinggi
-    : 100;
+    : 90;
   const metode = konversiCfg.metodePerhitungan ?? 'konversi_penuh';
+  const pembulatan = konversiCfg.pembulatanKonversi ?? 'terdekat';
   const anggapKosongNol = Boolean(konversiCfg.anggapKosongNol);
 
   let adaNilaiTerisi = false;
@@ -317,6 +352,12 @@ export function hitungHasilSiswa(
     };
   }
 
+  const konversiSatuDanBulatkan = (val: number) =>
+    bulatkanKeBilanganBulat(
+      konversiSatuNilai(val, kkm, nilaiTertinggi, metode),
+      pembulatan
+    );
+
   // Kumpulkan LM yang terisi (LM kosong tidak ikut rata-rata LM)
   const lmTerisi: number[] = [];
   const konversi: Record<KunciNilai, number | null> = { ...hasilKonversiKosong };
@@ -326,32 +367,22 @@ export function hitungHasilSiswa(
     const val = parsedMap[kLM];
     if (val !== null) {
       lmTerisi.push(val);
-      const kVal = konversiSatuNilai(val, nilaiTerendah, nilaiTertinggi, metode);
+      const kVal = konversiSatuDanBulatkan(val);
       konversi[kLM] = kVal;
       lmKonversiTerisi.push(kVal);
     }
   }
 
   if (parsedMap.aslm !== null) {
-    konversi.aslm = konversiSatuNilai(
-      parsedMap.aslm,
-      nilaiTerendah,
-      nilaiTertinggi,
-      metode
-    );
+    konversi.aslm = konversiSatuDanBulatkan(parsedMap.aslm);
   } else if (anggapKosongNol) {
-    konversi.aslm = konversiSatuNilai(0, nilaiTerendah, nilaiTertinggi, metode);
+    konversi.aslm = konversiSatuDanBulatkan(0);
   }
 
   if (parsedMap.asas !== null) {
-    konversi.asas = konversiSatuNilai(
-      parsedMap.asas,
-      nilaiTerendah,
-      nilaiTertinggi,
-      metode
-    );
+    konversi.asas = konversiSatuDanBulatkan(parsedMap.asas);
   } else if (anggapKosongNol) {
-    konversi.asas = konversiSatuNilai(0, nilaiTerendah, nilaiTertinggi, metode);
+    konversi.asas = konversiSatuDanBulatkan(0);
   }
 
   const lengkapSecaraKomponen =
@@ -384,7 +415,6 @@ export function hitungHasilSiswa(
     };
   }
 
-  // Hitung dengan presisi penuh tanpa pembulatan per kolom
   const rataRataLMAsli =
     lmTerisi.length > 0
       ? lmTerisi.reduce((acc, v) => acc + v, 0) / lmTerisi.length
@@ -398,19 +428,16 @@ export function hitungHasilSiswa(
       nilaiASAS * persenASAS) /
     100;
 
+  const nilaiKonvNol = konversiSatuDanBulatkan(0);
   const rataRataLMKonversi =
     lmKonversiTerisi.length > 0
       ? lmKonversiTerisi.reduce((acc, v) => acc + v, 0) / lmKonversiTerisi.length
-      : konversiSatuNilai(0, nilaiTerendah, nilaiTertinggi, metode);
+      : nilaiKonvNol;
 
   const aslmKonversi =
-    konversi.aslm !== null
-      ? konversi.aslm
-      : konversiSatuNilai(0, nilaiTerendah, nilaiTertinggi, metode);
+    konversi.aslm !== null ? konversi.aslm : nilaiKonvNol;
   const asasKonversi =
-    konversi.asas !== null
-      ? konversi.asas
-      : konversiSatuNilai(0, nilaiTerendah, nilaiTertinggi, metode);
+    konversi.asas !== null ? konversi.asas : nilaiKonvNol;
 
   const nilaiRaporMentah =
     (rataRataLMKonversi * persenLM +
@@ -418,11 +445,11 @@ export function hitungHasilSiswa(
       asasKonversi * persenASAS) /
     100;
 
-  // Pembulatan HANYA pada Nilai Rapor di langkah terakhir (0,5 ke atas dibulatkan ke atas)
-  const nilaiRapor = Math.floor(nilaiRaporMentah + 0.5 + 1e-9);
+  // Hasil akhir Nilai Rapor selalu bilangan bulat tanpa desimal
+  const nilaiRapor = bulatkanKeBilanganBulat(nilaiRaporMentah, pembulatan);
 
   // Penentuan keterangan remedial selalu memakai Nilai Asli Total vs KKM
-  const perluRemedial = nilaiAsliTotal + 1e-9 < nilaiTerendah;
+  const perluRemedial = nilaiAsliTotal + 1e-9 < kkm;
   const statusKeterangan: StatusKeteranganRapor = perluRemedial
     ? 'perlu_remedial'
     : 'tuntas';
@@ -437,7 +464,7 @@ export function hitungHasilSiswa(
     konversi,
     rataRataLMKonversi,
     nilaiRapor,
-    diBawahKKM: nilaiRapor < nilaiTerendah,
+    diBawahKKM: nilaiRapor < kkm,
     perluRemedial,
     adaNilaiTidakValid,
   };

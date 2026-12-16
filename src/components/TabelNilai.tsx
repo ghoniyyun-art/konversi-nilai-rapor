@@ -8,8 +8,10 @@ import {
   KunciKolomEditable,
   KunciNilai,
   MetodeNilaiRapor,
+  ModePembulatanBulat,
 } from '../types/rapor';
 import {
+  LABEL_PEMBULATAN_BULAT,
   formatAngkaId,
   formatTeksKeterangan,
   normalisasiNilaiPadaBlur,
@@ -21,6 +23,8 @@ interface TabelNilaiProps {
   daftarHasil: HasilSiswa[];
   kkm: number;
   metodePerhitungan: MetodeNilaiRapor;
+  pembulatanKonversi: ModePembulatanBulat;
+  onUbahPembulatanKonversi: (mode: ModePembulatanBulat) => void;
   anggapKosongNol: boolean;
   onUbahNama: (index: number, nama: string) => void;
   onUbahLP: (index: number, lp: JenisKelamin) => void;
@@ -48,11 +52,19 @@ const KOLOM_EDITABLE: KunciKolomEditable[] = [
 
 const SEMUA_NILAI_KEYS: KunciNilai[] = [...DAFTAR_LM, 'aslm', 'asas'];
 
+const PILIHAN_PEMBULATAN: ModePembulatanBulat[] = [
+  'terdekat',
+  'ke_atas',
+  'ke_bawah',
+];
+
 export const TabelNilai: React.FC<TabelNilaiProps> = ({
   daftarSiswa,
   daftarHasil,
   kkm,
   metodePerhitungan,
+  pembulatanKonversi,
+  onUbahPembulatanKonversi,
   anggapKosongNol,
   onUbahNama,
   onUbahLP,
@@ -230,9 +242,37 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                   colSpan={12}
                   className="sticky top-0 z-20 bg-amber-200 text-amber-950 font-bold text-center border-b border-r border-amber-300 px-2 tracking-wide print-yellow-header"
                 >
-                  {metodePerhitungan === 'tanpa_konversi'
-                    ? 'NILAI KOMPONEN (TANPA KONVERSI)'
-                    : 'NILAI KONVERSI (OTOMATIS · 1 DESIMAL)'}
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <span>
+                      {metodePerhitungan === 'tanpa_konversi'
+                        ? 'NILAI KOMPONEN (TANPA KONVERSI)'
+                        : 'NILAI KONVERSI (OTOMATIS)'}
+                    </span>
+                    <div className="no-print inline-flex items-center gap-1.5 font-normal">
+                      <label
+                        htmlFor="select-pembulatan-konversi"
+                        className="text-[11px] font-semibold text-amber-950 whitespace-nowrap"
+                      >
+                        Pembulatan:
+                      </label>
+                      <select
+                        id="select-pembulatan-konversi"
+                        value={pembulatanKonversi}
+                        onChange={(e) =>
+                          onUbahPembulatanKonversi(
+                            e.target.value as ModePembulatanBulat
+                          )
+                        }
+                        className="h-6 px-2 text-[11px] font-semibold bg-white border border-amber-400 rounded text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      >
+                        {PILIHAN_PEMBULATAN.map((m) => (
+                          <option key={m} value={m}>
+                            {LABEL_PEMBULATAN_BULAT[m]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 </th>
                 <th
                   colSpan={3}
@@ -415,13 +455,13 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                       );
                     })}
 
-                    {/* Nilai Konversi (12 kolom kuning read-only, 1 desimal) */}
+                    {/* Nilai Konversi (12 kolom kuning read-only, bilangan bulat) */}
                     {SEMUA_NILAI_KEYS.map((kunci, idxKunci) => {
                       const kVal = hasil?.konversi[kunci] ?? null;
                       const teks =
                         !hasil?.memilikiData || kVal === null
                           ? '-'
-                          : formatAngkaId(kVal, 1);
+                          : formatAngkaId(kVal, 0);
                       const isLastKonv = idxKunci === SEMUA_NILAI_KEYS.length - 1;
 
                       return (

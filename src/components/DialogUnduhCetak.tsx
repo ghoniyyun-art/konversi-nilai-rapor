@@ -255,7 +255,7 @@ export const DialogUnduhCetak: React.FC<DialogUnduhCetakProps> = ({
                     />
                   </div>
                   <p className="col-span-2 text-[11px] text-slate-600 tabular-nums">
-                    C: {konversiCfg.nilaiTerendah}–{Math.max(konversiCfg.nilaiTerendah, opsi.predikat.batasB - 1)} · D: &lt; {konversiCfg.nilaiTerendah} (di bawah KKM)
+                    C: {konversiCfg.kkm}–{Math.max(konversiCfg.kkm, opsi.predikat.batasB - 1)} · D: &lt; {konversiCfg.kkm} (di bawah KKM)
                   </p>
                 </div>
               )}

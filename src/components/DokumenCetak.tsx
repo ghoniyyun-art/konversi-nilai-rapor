@@ -307,7 +307,7 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
                 const perluRemedial = hasil?.perluRemedial ?? false;
                 const predikat = hitungPredikat(
                   belumLengkap ? null : hasil?.nilaiRapor ?? null,
-                  konversiCfg.nilaiTerendah,
+                  konversiCfg.kkm,
                   opsi.predikat
                 );
 
@@ -345,7 +345,7 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
                               key={`k-${k}`}
                               className="border border-slate-900 bg-[#FEF9C3] px-0.5 py-1 text-center tabular-nums print-yellow"
                             >
-                              {kVal === null ? '-' : formatAngkaId(kVal, 1)}
+                              {kVal === null ? '-' : formatAngkaId(kVal, 0)}
                             </td>
                           );
                         })}

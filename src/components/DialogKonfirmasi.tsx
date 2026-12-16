@@ -163,7 +163,7 @@ export const DialogReset: React.FC<DialogResetProps> = ({
               </p>
             </div>
             <p className="text-xs text-rose-700/90 mt-0.5">
-              Mengembalikan tabel menjadi 30 baris kosong dan pengaturan ke nilai standar (40%/30%/30%, konversi 70–90).
+              Mengembalikan tabel menjadi 30 baris kosong dan pengaturan ke nilai standar (40%/30%/30%, KKM 70, Tertinggi 90).
             </p>
           </button>
         </div>

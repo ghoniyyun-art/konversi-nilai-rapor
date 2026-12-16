@@ -4,12 +4,14 @@ import {
   DataSiswa,
   HasilSiswa,
   MetodeNilaiRapor,
+  ModePembulatanBulat,
   PengaturanKonversiData,
   PengaturanPersentaseData,
   RingkasanStatistikData,
 } from '../types/rapor';
 import {
   LABEL_METODE_RAPOR,
+  LABEL_PEMBULATAN_BULAT,
   formatAngkaId,
   formatCatatanMetodeEkspor,
   formatTeksKeterangan,
@@ -95,26 +97,44 @@ function setSelFormula(
   ws[ref] = cell;
 }
 
+function bungkusPembulatanExcel(
+  expr: string,
+  pembulatan: ModePembulatanBulat
+): string {
+  if (pembulatan === 'ke_atas') {
+    return `ROUNDUP(ROUND(${expr},9),0)`;
+  }
+  if (pembulatan === 'ke_bawah') {
+    return `ROUNDDOWN(ROUND(${expr},9),0)`;
+  }
+  return `ROUND(${expr},0)`;
+}
+
 function buatFormulaKonversi(
   colAsli: string,
   excelRow: number,
   metode: MetodeNilaiRapor,
+  pembulatan: ModePembulatanBulat,
   isiNolJikaKosong: boolean
 ): string {
   const valExpr = isiNolJikaKosong
     ? `IF(${colAsli}${excelRow}="",0,${colAsli}${excelRow})`
     : `${colAsli}${excelRow}`;
 
+  // $J$5 = Nilai Tertinggi, $J$6 = KKM
+  const piecewiseExpr = `IF(${valExpr}<$J$6,$J$6,$J$6+(((${valExpr}-$J$6)/(100-$J$6))*($J$5-$J$6)))`;
+
   let expr: string;
   if (metode === 'tanpa_konversi') {
     expr = valExpr;
   } else if (metode === 'konversi_di_bawah_kkm') {
-    expr = `IF(${valExpr}>=$J$6,${valExpr},$J$6+((${valExpr}/100)*($J$5-$J$6)))`;
+    expr = `IF(${valExpr}>=$J$6,${valExpr},$J$6)`;
   } else {
-    expr = `$J$6+((${valExpr}/100)*($J$5-$J$6))`;
+    expr = piecewiseExpr;
   }
 
-  return isiNolJikaKosong ? expr : `IF(${colAsli}${excelRow}="","-",${expr})`;
+  const exprBulat = bungkusPembulatanExcel(expr, pembulatan);
+  return isiNolJikaKosong ? exprBulat : `IF(${colAsli}${excelRow}="","-",${exprBulat})`;
 }
 
 export function eksporKeExcel(
@@ -130,7 +150,11 @@ export function eksporKeExcel(
     daftarSiswa
   );
   const adaSiswaDinilai = statistik.jumlahSiswaDinilai > 0;
+  const jumlahTuntas = daftarHasil.filter(
+    (h) => h?.statusKeterangan === 'tuntas'
+  ).length;
   const metode = konversiCfg.metodePerhitungan;
+  const pembulatan = konversiCfg.pembulatanKonversi ?? 'terdekat';
   const anggapKosongNol = Boolean(konversiCfg.anggapKosongNol);
 
   const labelKolomNilai = [
@@ -150,26 +174,26 @@ export function eksporKeExcel(
 
   // Baris 0 (Excel Row 1): Judul Utama
   aoa.push(['DAFTAR KONVERSI NILAI RAPOR']);
-  // Baris 1 (Excel Row 2): Tanggal Ekspor & Metode
+  // Baris 1 (Excel Row 2): Tanggal Ekspor, Metode & Pembulatan
   aoa.push([
     `Diekspor pada: ${new Date().toLocaleDateString('id-ID', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    })} · Metode: ${LABEL_METODE_RAPOR[metode]}`,
+    })} · Metode: ${LABEL_METODE_RAPOR[metode]} · Pembulatan: ${LABEL_PEMBULATAN_BULAT[pembulatan]}`,
   ]);
   // Baris 2 (Excel Row 3): Spasi
   aoa.push([]);
 
-  // Baris 3..7 (Excel Rows 4..8): Kartu Pengaturan & Ringkasan Statistik
+  // Baris 3..9 (Excel Rows 4..10): Kartu Pengaturan & Ringkasan Statistik
   const barisPengaturan0 = Array(totalKolom).fill(null);
   barisPengaturan0[0] = 'PENGATURAN PERSENTASE NILAI RAPOR';
   barisPengaturan0[6] = 'PENGATURAN NILAI KONVERSI';
   barisPengaturan0[11] = 'RINGKASAN STATISTIK KELAS';
   aoa.push(barisPengaturan0);
 
-  // Baris 4 (Excel Row 5): %LM (E5), Nilai Tertinggi (J5), Rapor Tertinggi (O5)
+  // Baris 4 (Excel Row 5): %LM (E5), Nilai Tertinggi (J5), Rapor Tertinggi/Terendah (O5)
   const barisPengaturan1 = Array(totalKolom).fill(null);
   barisPengaturan1[0] = 'Sumatif Lingkup Materi (LM)';
   barisPengaturan1[4] = persentase.lm / 100;
@@ -184,12 +208,12 @@ export function eksporKeExcel(
     : '-';
   aoa.push(barisPengaturan1);
 
-  // Baris 5 (Excel Row 6): %ASLM (E6), Nilai Terendah/KKM (J6), Rata-rata Rapor (O6)
+  // Baris 5 (Excel Row 6): %ASLM (E6), KKM (J6), Rata-rata Rapor (O6)
   const barisPengaturan2 = Array(totalKolom).fill(null);
   barisPengaturan2[0] = 'Sumatif Lingkup Materi / ASLM / UTS';
   barisPengaturan2[4] = persentase.aslm / 100;
-  barisPengaturan2[6] = 'Nilai Terendah (KKM)';
-  barisPengaturan2[9] = konversiCfg.nilaiTerendah;
+  barisPengaturan2[6] = 'KKM';
+  barisPengaturan2[9] = konversiCfg.kkm;
   barisPengaturan2[11] = 'Rata-rata Nilai Rapor';
   barisPengaturan2[14] =
     adaSiswaDinilai && statistik.rataRataKelas !== null
@@ -202,7 +226,7 @@ export function eksporKeExcel(
   barisPengaturan3[0] = 'Sumatif Akhir Semester / ASAS / UAS';
   barisPengaturan3[4] = persentase.asas / 100;
   barisPengaturan3[6] = 'Rentang Konversi';
-  barisPengaturan3[9] = `${konversiCfg.nilaiTerendah} – ${konversiCfg.nilaiTertinggi}`;
+  barisPengaturan3[9] = `${konversiCfg.kkm} – ${konversiCfg.nilaiTertinggi}`;
   barisPengaturan3[11] = 'Rata-rata Nilai Asli';
   barisPengaturan3[14] =
     adaSiswaDinilai && statistik.rataRataNilaiAsliKelas !== null
@@ -214,29 +238,47 @@ export function eksporKeExcel(
       : '-';
   aoa.push(barisPengaturan3);
 
-  // Baris 7 (Excel Row 8): Total Persentase (E8), Metode (J8), Remedial & Belum Lengkap (O8)
+  // Baris 7 (Excel Row 8): Total Persentase (E8), Metode (J8), Tuntas (O8)
   const barisPengaturan4 = Array(totalKolom).fill(null);
   barisPengaturan4[0] = 'Total Persentase';
   barisPengaturan4[4] = totalPersen / 100;
-  barisPengaturan4[6] = 'Metode / Kosong=0';
-  barisPengaturan4[9] = `${LABEL_METODE_RAPOR[metode]}${
-    anggapKosongNol ? ' · Kosong=0' : ''
-  }`;
-  barisPengaturan4[11] = 'Remedial / Belum Lengkap';
-  barisPengaturan4[14] = `${statistik.jumlahPerluRemedial} remedial · ${statistik.jumlahBelumLengkap} belum lengkap`;
+  barisPengaturan4[6] = 'Metode Nilai Rapor';
+  barisPengaturan4[9] = LABEL_METODE_RAPOR[metode];
+  barisPengaturan4[11] = 'Tuntas (≥ KKM)';
+  barisPengaturan4[14] = `${jumlahTuntas} siswa`;
   aoa.push(barisPengaturan4);
 
-  // Baris 8 (Excel Row 9): Spasi
+  // Baris 8 (Excel Row 9): Status Persentase (E9), Pembulatan (J9), Perlu Remedial (O9)
+  const barisPengaturan5 = Array(totalKolom).fill(null);
+  barisPengaturan5[0] = 'Status Persentase';
+  barisPengaturan5[4] = persenTepat ? 'Tepat 100%' : 'Harus 100%';
+  barisPengaturan5[6] = 'Pembulatan Konversi';
+  barisPengaturan5[9] = LABEL_PEMBULATAN_BULAT[pembulatan];
+  barisPengaturan5[11] = 'Perlu Remedial';
+  barisPengaturan5[14] = `${statistik.jumlahPerluRemedial} siswa`;
+  aoa.push(barisPengaturan5);
+
+  // Baris 9 (Excel Row 10): Jumlah Baris (E10), Anggap Kosong=0 (J10), Belum Lengkap (O10)
+  const barisPengaturan6 = Array(totalKolom).fill(null);
+  barisPengaturan6[0] = 'Jumlah Baris Siswa';
+  barisPengaturan6[4] = `${daftarSiswa.length} baris`;
+  barisPengaturan6[6] = 'Anggap Nilai Kosong = 0';
+  barisPengaturan6[9] = anggapKosongNol ? 'Ya' : 'Tidak';
+  barisPengaturan6[11] = 'Belum Lengkap';
+  barisPengaturan6[14] = `${statistik.jumlahBelumLengkap} siswa`;
+  aoa.push(barisPengaturan6);
+
+  // Baris 10 (Excel Row 11): Spasi
   aoa.push([]);
 
-  // Baris 9 (Excel Row 10): Header Grup
+  // Baris 11 (Excel Row 12): Header Grup
   const headerGrup: (string | null)[] = [
     'IDENTITAS',
     null,
     null,
     'NILAI ASLI',
     ...Array(11).fill(null),
-    'NILAI KONVERSI (OTOMATIS · 1 DESIMAL)',
+    'NILAI KONVERSI (OTOMATIS · BILANGAN BULAT)',
     ...Array(11).fill(null),
     'NILAI RAPOR',
     null,
@@ -244,7 +286,7 @@ export function eksporKeExcel(
   ];
   aoa.push(headerGrup);
 
-  // Baris 10 (Excel Row 11): Header Sub-kolom
+  // Baris 12 (Excel Row 13): Header Sub-kolom
   const headerSubKolom: string[] = [
     'No',
     'Nama Siswa',
@@ -257,8 +299,8 @@ export function eksporKeExcel(
   ];
   aoa.push(headerSubKolom);
 
-  // Baris 11+ (Excel Row 12+): Data Siswa
-  const barisMulaiData = 11; // 0-indexed -> Excel Row 12
+  // Baris 13+ (Excel Row 14+): Data Siswa
+  const barisMulaiData = 13; // 0-indexed -> Excel Row 14
   const keysNilai = [...DAFTAR_LM, 'aslm', 'asas'] as const;
 
   daftarSiswa.forEach((siswa, idx) => {
@@ -331,10 +373,17 @@ export function eksporKeExcel(
     6,
     9,
     'J6&" – "&J5',
-    `${konversiCfg.nilaiTerendah} – ${konversiCfg.nilaiTertinggi}`
+    `${konversiCfg.kkm} – ${konversiCfg.nilaiTertinggi}`
+  );
+  setSelFormula(
+    ws,
+    8,
+    4,
+    'IF(ABS(E8-1)<0.001,"Tepat 100%","Harus 100%")',
+    persenTepat ? 'Tepat 100%' : 'Harus 100%'
   );
 
-  // Rumus Ringkasan Statistik Kelas (O5:O8) mengacu ke AB (Asli Total) & AC (Rapor)
+  // Rumus Ringkasan Statistik Kelas (O5:O10) mengacu ke AB (Asli Total), AC (Rapor), AD (Keterangan)
   const rangeAsliTotal = `AB${excelFirstRow}:AB${excelLastRow}`;
   const rangeRapor = `AC${excelFirstRow}:AC${excelLastRow}`;
   const rangeKet = `AD${excelFirstDataColRange(excelFirstRow, excelLastRow)}`;
@@ -378,8 +427,22 @@ export function eksporKeExcel(
     ws,
     7,
     14,
-    `COUNTIF(${rangeKet},"Perlu Remedial")&" remedial · "&COUNTIF(${rangeKet},"Belum lengkap")&" belum lengkap"`,
-    `${statistik.jumlahPerluRemedial} remedial · ${statistik.jumlahBelumLengkap} belum lengkap`
+    `COUNTIF(${rangeKet},"Tuntas")&" siswa"`,
+    `${jumlahTuntas} siswa`
+  );
+  setSelFormula(
+    ws,
+    8,
+    14,
+    `COUNTIF(${rangeKet},"Perlu Remedial")&" siswa"`,
+    `${statistik.jumlahPerluRemedial} siswa`
+  );
+  setSelFormula(
+    ws,
+    9,
+    14,
+    `COUNTIF(${rangeKet},"Belum lengkap")&" siswa"`,
+    `${statistik.jumlahBelumLengkap} siswa`
   );
 
   // Rumus per baris siswa
@@ -389,7 +452,7 @@ export function eksporKeExcel(
     const hasil = daftarHasil[idx];
     const belumLengkap = hasil?.belumLengkap ?? false;
 
-    // 12 kolom Nilai Konversi (P..AA), presisi penuh, tampilan 1 desimal ('0.0')
+    // 12 kolom Nilai Konversi (P..AA), bilangan bulat tanpa desimal ('0')
     for (let i = 0; i < 12; i++) {
       const colAsli = XLSX.utils.encode_col(3 + i);
       const k = keysNilai[i];
@@ -400,9 +463,10 @@ export function eksporKeExcel(
         colAsli,
         excelRow,
         metode,
+        pembulatan,
         isiNolJikaKosong
       );
-      setSelFormula(ws, r, 15 + i, formulaKonv, cached, '0.0');
+      setSelFormula(ws, r, 15 + i, formulaKonv, cached, '0');
     }
 
     // AB (27): Nilai Asli Total (1 desimal)
@@ -417,7 +481,7 @@ export function eksporKeExcel(
       : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",(AVERAGE(D${excelRow}:M${excelRow})*$E$5)+(N${excelRow}*$E$6)+(O${excelRow}*$E$7))`;
     setSelFormula(ws, r, 27, formulaAsliTotal, cachedAsliTotal, '0.0');
 
-    // AC (28): Nilai Rapor (ROUND di langkah terakhir saja!)
+    // AC (28): Nilai Rapor (bilangan bulat sesuai mode pembulatan)
     const cachedRapor =
       !belumLengkap &&
       hasil?.nilaiRapor !== null &&
@@ -425,9 +489,13 @@ export function eksporKeExcel(
         ? hasil.nilaiRapor
         : '-';
     const konvNolExpr = metode === 'tanpa_konversi' ? '0' : '$J$6';
+    const raporRataExpr = anggapKosongNol
+      ? `(IF(COUNT(P${excelRow}:Y${excelRow})>0,AVERAGE(P${excelRow}:Y${excelRow}),${konvNolExpr})*$E$5)+(Z${excelRow}*$E$6)+(AA${excelRow}*$E$7)`
+      : `(AVERAGE(P${excelRow}:Y${excelRow})*$E$5)+(Z${excelRow}*$E$6)+(AA${excelRow}*$E$7)`;
+    const raporBulatExpr = bungkusPembulatanExcel(raporRataExpr, pembulatan);
     const formulaRapor = anggapKosongNol
-      ? `IF(AND(COUNT(D${excelRow}:O${excelRow})=0,B${excelRow}=""),"-",ROUND((IF(COUNT(P${excelRow}:Y${excelRow})>0,AVERAGE(P${excelRow}:Y${excelRow}),${konvNolExpr})*$E$5)+(Z${excelRow}*$E$6)+(AA${excelRow}*$E$7),0))`
-      : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",ROUND((AVERAGE(P${excelRow}:Y${excelRow})*$E$5)+(Z${excelRow}*$E$6)+(AA${excelRow}*$E$7),0))`;
+      ? `IF(AND(COUNT(D${excelRow}:O${excelRow})=0,B${excelRow}=""),"-",${raporBulatExpr})`
+      : `IF(OR(COUNT(D${excelRow}:M${excelRow})=0,N${excelRow}="",O${excelRow}=""),"-",${raporBulatExpr})`;
     setSelFormula(ws, r, 28, formulaRapor, cachedRapor, '0');
 
     // AD (29): Keterangan (selalu memakai Nilai Asli Total AB vs KKM $J$6)
@@ -458,6 +526,8 @@ export function eksporKeExcel(
     { s: { r: 5, c: 0 }, e: { r: 5, c: 3 } },
     { s: { r: 6, c: 0 }, e: { r: 6, c: 3 } },
     { s: { r: 7, c: 0 }, e: { r: 7, c: 3 } },
+    { s: { r: 8, c: 0 }, e: { r: 8, c: 3 } },
+    { s: { r: 9, c: 0 }, e: { r: 9, c: 3 } },
 
     // Blok Konversi
     { s: { r: 3, c: 6 }, e: { r: 3, c: 9 } },
@@ -465,6 +535,8 @@ export function eksporKeExcel(
     { s: { r: 5, c: 6 }, e: { r: 5, c: 8 } },
     { s: { r: 6, c: 6 }, e: { r: 6, c: 8 } },
     { s: { r: 7, c: 6 }, e: { r: 7, c: 8 } },
+    { s: { r: 8, c: 6 }, e: { r: 8, c: 8 } },
+    { s: { r: 9, c: 6 }, e: { r: 9, c: 8 } },
 
     // Blok Ringkasan Statistik
     { s: { r: 3, c: 11 }, e: { r: 3, c: 15 } },
@@ -476,12 +548,16 @@ export function eksporKeExcel(
     { s: { r: 6, c: 14 }, e: { r: 6, c: 15 } },
     { s: { r: 7, c: 11 }, e: { r: 7, c: 13 } },
     { s: { r: 7, c: 14 }, e: { r: 7, c: 15 } },
+    { s: { r: 8, c: 11 }, e: { r: 8, c: 13 } },
+    { s: { r: 8, c: 14 }, e: { r: 8, c: 15 } },
+    { s: { r: 9, c: 11 }, e: { r: 9, c: 13 } },
+    { s: { r: 9, c: 14 }, e: { r: 9, c: 15 } },
 
     // Header Grup Tabel
-    { s: { r: 9, c: 0 }, e: { r: 9, c: 2 } },
-    { s: { r: 9, c: 3 }, e: { r: 9, c: 14 } },
-    { s: { r: 9, c: 15 }, e: { r: 9, c: 26 } },
-    { s: { r: 9, c: 27 }, e: { r: 9, c: 29 } },
+    { s: { r: 11, c: 0 }, e: { r: 11, c: 2 } },
+    { s: { r: 11, c: 3 }, e: { r: 11, c: 14 } },
+    { s: { r: 11, c: 15 }, e: { r: 11, c: 26 } },
+    { s: { r: 11, c: 27 }, e: { r: 11, c: 29 } },
   ];
 
   // === GAYA & WARNA EXCEL ===
@@ -516,8 +592,9 @@ export function eksporKeExcel(
     border: BORDER_HEADER_GELAP,
   });
 
-  for (let r = 4; r <= 7; r++) {
+  for (let r = 4; r <= 9; r++) {
     const isTotalRow = r === 7;
+    const isStatusRow = r === 8;
     terapkanGayaRentang(ws, r, 0, r, 3, {
       fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
       font: { name: 'Calibri', sz: 10, bold: isTotalRow, color: { rgb: '451A03' } },
@@ -531,7 +608,12 @@ export function eksporKeExcel(
         sz: 10,
         bold: true,
         color: {
-          rgb: isTotalRow ? (persenTepat ? '15803D' : 'B91C1C') : '0F172A',
+          rgb:
+            isTotalRow || isStatusRow
+              ? persenTepat
+                ? '15803D'
+                : 'B91C1C'
+              : '0F172A',
         },
       },
       alignment: { horizontal: 'right', vertical: 'center' },
@@ -565,8 +647,10 @@ export function eksporKeExcel(
         bold: true,
         color: {
           rgb:
-            r === 7 && statistik.jumlahPerluRemedial > 0
+            r === 8 && statistik.jumlahPerluRemedial > 0
               ? 'BE123C'
+              : r === 7
+              ? '166534'
               : r === 4
               ? '3730A3'
               : '0F172A',
@@ -578,62 +662,62 @@ export function eksporKeExcel(
   }
 
   // Header Tabel Bertingkat
-  terapkanGayaRentang(ws, 9, 0, 9, 2, {
+  terapkanGayaRentang(ws, 11, 0, 11, 2, {
     fill: { patternType: 'solid', fgColor: { rgb: '1E293B' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_HEADER_GELAP,
   });
-  terapkanGayaRentang(ws, 9, 3, 9, 14, {
+  terapkanGayaRentang(ws, 11, 3, 11, 14, {
     fill: { patternType: 'solid', fgColor: { rgb: '3730A3' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_HEADER_GELAP,
   });
-  terapkanGayaRentang(ws, 9, 15, 9, 26, {
+  terapkanGayaRentang(ws, 11, 15, 11, 26, {
     fill: { patternType: 'solid', fgColor: { rgb: 'FDE68A' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_KUNING,
   });
-  terapkanGayaRentang(ws, 9, 27, 9, 29, {
+  terapkanGayaRentang(ws, 11, 27, 11, 29, {
     fill: { patternType: 'solid', fgColor: { rgb: 'FCD34D' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_KUNING,
   });
 
-  terapkanGayaRentang(ws, 10, 0, 10, 2, {
+  terapkanGayaRentang(ws, 12, 0, 12, 2, {
     fill: { patternType: 'solid', fgColor: { rgb: 'F1F5F9' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_TIPIS,
   });
-  terapkanGayaSel(ws, 10, 1, {
+  terapkanGayaSel(ws, 12, 1, {
     fill: { patternType: 'solid', fgColor: { rgb: 'F1F5F9' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '0F172A' } },
     alignment: { horizontal: 'left', vertical: 'center' },
     border: BORDER_TIPIS,
   });
-  terapkanGayaRentang(ws, 10, 3, 10, 14, {
+  terapkanGayaRentang(ws, 12, 3, 12, 14, {
     fill: { patternType: 'solid', fgColor: { rgb: 'E0E7FF' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '1E1B4B' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_TIPIS,
   });
-  terapkanGayaRentang(ws, 10, 15, 10, 27, {
+  terapkanGayaRentang(ws, 12, 15, 12, 27, {
     fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_KUNING,
   });
-  terapkanGayaSel(ws, 10, 28, {
+  terapkanGayaSel(ws, 12, 28, {
     fill: { patternType: 'solid', fgColor: { rgb: 'FEF08A' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
     alignment: { horizontal: 'center', vertical: 'center' },
     border: BORDER_KUNING,
   });
-  terapkanGayaSel(ws, 10, 29, {
+  terapkanGayaSel(ws, 12, 29, {
     fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
     font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
     alignment: { horizontal: 'center', vertical: 'center' },
@@ -681,10 +765,22 @@ export function eksporKeExcel(
       r,
       15,
       r,
-      27,
+      26,
       {
         fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
         font: { name: 'Calibri', sz: 10, color: { rgb: '451A03' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: BORDER_KUNING,
+      },
+      '0'
+    );
+    terapkanGayaSel(
+      ws,
+      r,
+      27,
+      {
+        fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '451A03' } },
         alignment: { horizontal: 'center', vertical: 'center' },
         border: BORDER_KUNING,
       },
@@ -778,6 +874,8 @@ export function eksporKeExcel(
     { hpt: 20 },
     { hpt: 10 },
     { hpt: 22 },
+    { hpt: 19 },
+    { hpt: 19 },
     { hpt: 19 },
     { hpt: 19 },
     { hpt: 19 },

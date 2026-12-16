@@ -9,7 +9,7 @@ interface ContohItem {
 
 const DATA_CONTOH: ContohItem[] = [
   {
-    nama: 'Ahmad Fauzi (Contoh Rumus 60 → 82)',
+    nama: 'Ahmad Fauzi',
     lp: 'L',
     nilai: { lm1: '60', aslm: '60', asas: '60' },
   },
