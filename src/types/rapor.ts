@@ -30,12 +30,11 @@ export const DAFTAR_LM = [
 ] as const;
 
 export type KunciLM = (typeof DAFTAR_LM)[number];
-export type KunciNilai = KunciLM | 'aslm' | 'asas';
+export type KunciNilai = KunciLM | 'asas';
 export type KunciKolomEditable = 'nama' | 'lp' | KunciNilai;
 
 export interface PengaturanPersentaseData {
   lm: number;
-  aslm: number;
   asas: number;
 }
 
@@ -118,8 +117,7 @@ export interface RingkasanStatistikData {
 }
 
 export const DEFAULT_PERSENTASE: PengaturanPersentaseData = {
-  lm: 40,
-  aslm: 30,
+  lm: 70,
   asas: 30,
 };
 

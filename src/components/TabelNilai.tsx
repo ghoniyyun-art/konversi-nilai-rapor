@@ -46,11 +46,10 @@ const KOLOM_EDITABLE: KunciKolomEditable[] = [
   'nama',
   'lp',
   ...DAFTAR_LM,
-  'aslm',
   'asas',
 ];
 
-const SEMUA_NILAI_KEYS: KunciNilai[] = [...DAFTAR_LM, 'aslm', 'asas'];
+const SEMUA_NILAI_KEYS: KunciNilai[] = [...DAFTAR_LM, 'asas'];
 
 const PILIHAN_PEMBULATAN: ModePembulatanBulat[] = [
   'terdekat',
@@ -211,7 +210,7 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
           />
           <span>
             <strong className="font-bold">Nilai kosong dihitung 0</strong> —
-            Komponen ASLM, ASAS, atau seluruh LM yang kosong otomatis dianggap 0
+            Komponen ASAS atau seluruh LM yang kosong otomatis dianggap 0
             sebelum konversi.
           </span>
         </div>
@@ -233,13 +232,13 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                   IDENTITAS
                 </th>
                 <th
-                  colSpan={12}
+                  colSpan={11}
                   className="sticky top-0 z-20 bg-indigo-700 text-white font-bold text-center border-b border-r border-indigo-600 px-2 tracking-wide print-indigo-header"
                 >
                   NILAI ASLI
                 </th>
                 <th
-                  colSpan={12}
+                  colSpan={11}
                   className="sticky top-0 z-20 bg-amber-200 text-amber-950 font-bold text-center border-b border-r border-amber-300 px-2 tracking-wide print-yellow-header"
                 >
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -309,9 +308,6 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                     LM {idx + 1}
                   </th>
                 ))}
-                <th className="sticky top-9 z-20 w-[58px] min-w-[58px] bg-indigo-50 text-indigo-950 font-semibold text-center border-b border-r border-indigo-200 px-1">
-                  ASLM
-                </th>
                 <th className="sticky top-9 z-20 w-[58px] min-w-[58px] bg-indigo-50 text-indigo-950 font-semibold text-center border-b border-r border-indigo-300 px-1">
                   ASAS
                 </th>
@@ -325,9 +321,6 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                     LM {idx + 1}
                   </th>
                 ))}
-                <th className="sticky top-9 z-20 w-[56px] min-w-[56px] bg-[#FEF9C3] text-amber-950 font-semibold text-center border-b border-r border-amber-300 px-1 print-yellow">
-                  ASLM
-                </th>
                 <th className="sticky top-9 z-20 w-[56px] min-w-[56px] bg-[#FEF9C3] text-amber-950 font-semibold text-center border-b border-r border-amber-400 px-1 print-yellow">
                   ASAS
                 </th>
@@ -403,7 +396,7 @@ export const TabelNilai: React.FC<TabelNilaiProps> = ({
                       </select>
                     </td>
 
-                    {/* Nilai Asli (12 kolom putih editable) */}
+                    {/* Nilai Asli (11 kolom putih editable) */}
                     {SEMUA_NILAI_KEYS.map((kunci, idxKunci) => {
                       const colIdx = 2 + idxKunci;
                       const rawVal = siswa.nilai[kunci] ?? '';

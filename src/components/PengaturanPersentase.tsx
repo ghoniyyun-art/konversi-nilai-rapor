@@ -14,7 +14,6 @@ export const PengaturanPersentase: React.FC<PengaturanPersentaseProps> = ({
 }) => {
   const total =
     (Number.isFinite(nilai.lm) ? nilai.lm : 0) +
-    (Number.isFinite(nilai.aslm) ? nilai.aslm : 0) +
     (Number.isFinite(nilai.asas) ? nilai.asas : 0);
 
   const totalTepat = Math.abs(total - 100) < 0.001;
@@ -62,28 +61,6 @@ export const PengaturanPersentase: React.FC<PengaturanPersentaseProps> = ({
               step="any"
               value={nilai.lm}
               onChange={(e) => handleUbah('lm', e.target.value)}
-              className="w-20 h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border border-amber-400 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
-            />
-            <span className="text-sm font-semibold text-amber-900 w-4">%</span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <label
-            htmlFor="input-persen-aslm"
-            className="text-sm font-medium text-amber-950 leading-snug"
-          >
-            Sumatif Lingkup Materi / ASLM / UTS
-          </label>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <input
-              id="input-persen-aslm"
-              type="number"
-              min={0}
-              max={100}
-              step="any"
-              value={nilai.aslm}
-              onChange={(e) => handleUbah('aslm', e.target.value)}
               className="w-20 h-9 px-2.5 text-right text-sm font-semibold tabular-nums bg-white border border-amber-400 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
             />
             <span className="text-sm font-semibold text-amber-900 w-4">%</span>

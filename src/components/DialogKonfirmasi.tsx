@@ -147,7 +147,7 @@ export const DialogReset: React.FC<DialogResetProps> = ({
               Kosongkan semua nilai
             </p>
             <p className="text-xs text-slate-600 mt-0.5">
-              Menghapus semua angka LM, ASLM, dan ASAS. Daftar nama siswa, L/P, dan pengaturan persentase/konversi tetap dipertahankan.
+              Menghapus semua angka LM dan ASAS. Daftar nama siswa, L/P, dan pengaturan persentase/konversi tetap dipertahankan.
             </p>
           </button>
 
@@ -163,7 +163,7 @@ export const DialogReset: React.FC<DialogResetProps> = ({
               </p>
             </div>
             <p className="text-xs text-rose-700/90 mt-0.5">
-              Mengembalikan tabel menjadi 30 baris kosong dan pengaturan ke nilai standar (40%/30%/30%, KKM 70, Tertinggi 90).
+              Mengembalikan tabel menjadi 30 baris kosong dan pengaturan ke nilai standar (70%/30%, KKM 70, Tertinggi 90).
             </p>
           </button>
         </div>

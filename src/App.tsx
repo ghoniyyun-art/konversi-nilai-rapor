@@ -53,7 +53,6 @@ const KOLOM_EDITABLE: KunciKolomEditable[] = [
   'nama',
   'lp',
   ...DAFTAR_LM,
-  'aslm',
   'asas',
 ];
 
@@ -99,19 +98,29 @@ function muatDataAwal(): DataTersimpan {
     }
     const parsed = JSON.parse(raw) as Partial<DataTersimpan>;
 
+    const rawPersen = parsed.persentase as
+      | (Partial<PengaturanPersentaseData> & { aslm?: number })
+      | undefined;
+    let lmPersen =
+      typeof rawPersen?.lm === 'number' && Number.isFinite(rawPersen.lm)
+        ? rawPersen.lm
+        : DEFAULT_PERSENTASE.lm;
+    let asasPersen =
+      typeof rawPersen?.asas === 'number' && Number.isFinite(rawPersen.asas)
+        ? rawPersen.asas
+        : DEFAULT_PERSENTASE.asas;
+    if (typeof rawPersen?.aslm === 'number' && Number.isFinite(rawPersen.aslm)) {
+      const gabungLM = lmPersen + rawPersen.aslm;
+      if (Math.abs(gabungLM + asasPersen - 100) < 0.001) {
+        lmPersen = gabungLM;
+      } else {
+        lmPersen = DEFAULT_PERSENTASE.lm;
+        asasPersen = DEFAULT_PERSENTASE.asas;
+      }
+    }
     const persentase: PengaturanPersentaseData = {
-      lm:
-        typeof parsed.persentase?.lm === 'number' && Number.isFinite(parsed.persentase.lm)
-          ? parsed.persentase.lm
-          : DEFAULT_PERSENTASE.lm,
-      aslm:
-        typeof parsed.persentase?.aslm === 'number' && Number.isFinite(parsed.persentase.aslm)
-          ? parsed.persentase.aslm
-          : DEFAULT_PERSENTASE.aslm,
-      asas:
-        typeof parsed.persentase?.asas === 'number' && Number.isFinite(parsed.persentase.asas)
-          ? parsed.persentase.asas
-          : DEFAULT_PERSENTASE.asas,
+      lm: lmPersen,
+      asas: asasPersen,
     };
 
     const metodeSaved = parsed.konversi?.metodePerhitungan;

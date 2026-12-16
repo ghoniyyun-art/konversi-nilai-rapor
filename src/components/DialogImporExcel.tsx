@@ -149,7 +149,7 @@ export const DialogImporExcel: React.FC<DialogImporExcelProps> = ({
               <p className="text-indigo-800">
                 <span className="font-medium">Nama Siswa</span>,{' '}
                 <span className="font-medium">L/P</span>, serta kolom nilai opsional{' '}
-                <span className="font-medium">LM 1–LM 10, ASLM, ASAS</span>.
+                <span className="font-medium">LM 1–LM 10, ASAS</span>.
               </p>
             </div>
             <button

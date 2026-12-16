@@ -62,10 +62,7 @@ export function formatCatatanMetodeEkspor(
   const teks = `Metode: ${metode} (per kolom kelas). KKM: ${konversiCfg.kkm}. Rentang konversi: ${konversiCfg.kkm}–${konversiCfg.nilaiTertinggi}. Pembulatan: ${pembulatan}. Bobot: LM ${formatAngkaId(
     persentase.lm,
     1
-  )}%, ASLM ${formatAngkaId(persentase.aslm, 1)}%, ASAS ${formatAngkaId(
-    persentase.asas,
-    1
-  )}%.`;
+  )}%, ASAS ${formatAngkaId(persentase.asas, 1)}%.`;
   return konversiCfg.anggapKosongNol
     ? `${teks} Catatan: nilai kosong dianggap 0.`
     : teks;
@@ -157,7 +154,7 @@ export function buatNamaFileEkspor(
   return `${bagian.join(' ')}.${ekstensi}`;
 }
 
-export const SEMUA_KUNCI_NILAI: KunciNilai[] = [...DAFTAR_LM, 'aslm', 'asas'];
+export const SEMUA_KUNCI_NILAI: KunciNilai[] = [...DAFTAR_LM, 'asas'];
 
 export function buatNilaiKosong(): Record<KunciNilai, string> {
   return {
@@ -171,7 +168,6 @@ export function buatNilaiKosong(): Record<KunciNilai, string> {
     lm8: '',
     lm9: '',
     lm10: '',
-    aslm: '',
     asas: '',
   };
 }
@@ -245,7 +241,7 @@ export interface RentangKolomNilai {
 export type PetaRentangKolom = Record<KunciNilai, RentangKolomNilai | null>;
 
 /**
- * Menghitung MinAsli dan MaxAsli untuk setiap kolom nilai (LM1..LM10, ASLM, ASAS)
+ * Menghitung MinAsli dan MaxAsli untuk setiap kolom nilai (LM1..LM10, ASAS)
  * secara terpisah berdasarkan nilai yang diinput seluruh siswa pada kolom tersebut.
  */
 export function hitungRentangKolomKelas(
@@ -282,12 +278,10 @@ export function hitungRentangKolomKelas(
 
     const memilikiData = siswa.nama.trim() !== '' || adaNilaiBaris;
     if (anggapKosongNol && memilikiData) {
-      for (const k of ['aslm', 'asas'] as const) {
-        if (parsedBaris[k] === null) {
-          hasMap[k] = true;
-          if (0 < minMap[k]) minMap[k] = 0;
-          if (0 > maxMap[k]) maxMap[k] = 0;
-        }
+      if (parsedBaris.asas === null) {
+        hasMap.asas = true;
+        if (0 < minMap.asas) minMap.asas = 0;
+        if (0 > maxMap.asas) maxMap.asas = 0;
       }
     }
   }
@@ -355,7 +349,6 @@ export function hitungHasilSiswa(
   rentangKolom?: PetaRentangKolom
 ): HasilSiswa {
   const persenLM = Number.isFinite(persentase.lm) ? persentase.lm : 0;
-  const persenASLM = Number.isFinite(persentase.aslm) ? persentase.aslm : 0;
   const persenASAS = Number.isFinite(persentase.asas) ? persentase.asas : 0;
 
   const kkm = Number.isFinite(konversiCfg.kkm) ? konversiCfg.kkm : 70;
@@ -398,7 +391,6 @@ export function hitungHasilSiswa(
     lm8: null,
     lm9: null,
     lm10: null,
-    aslm: null,
     asas: null,
   };
 
@@ -444,12 +436,6 @@ export function hitungHasilSiswa(
     }
   }
 
-  if (parsedMap.aslm !== null) {
-    konversi.aslm = konversiKolomDanBulatkan('aslm', parsedMap.aslm);
-  } else if (anggapKosongNol) {
-    konversi.aslm = konversiKolomDanBulatkan('aslm', 0);
-  }
-
   if (parsedMap.asas !== null) {
     konversi.asas = konversiKolomDanBulatkan('asas', parsedMap.asas);
   } else if (anggapKosongNol) {
@@ -457,7 +443,7 @@ export function hitungHasilSiswa(
   }
 
   const lengkapSecaraKomponen =
-    lmTerisi.length > 0 && parsedMap.aslm !== null && parsedMap.asas !== null;
+    lmTerisi.length > 0 && parsedMap.asas !== null;
 
   // Jika checkbox "Anggap nilai kosong = 0" mati dan ada komponen wajib yang kosong -> Belum lengkap
   if (!anggapKosongNol && !lengkapSecaraKomponen) {
@@ -490,14 +476,10 @@ export function hitungHasilSiswa(
     lmTerisi.length > 0
       ? lmTerisi.reduce((acc, v) => acc + v, 0) / lmTerisi.length
       : 0;
-  const nilaiASLM = parsedMap.aslm ?? 0;
   const nilaiASAS = parsedMap.asas ?? 0;
 
   const nilaiAsliTotal =
-    (rataRataLMAsli * persenLM +
-      nilaiASLM * persenASLM +
-      nilaiASAS * persenASAS) /
-    100;
+    (rataRataLMAsli * persenLM + nilaiASAS * persenASAS) / 100;
 
   const nilaiKonvNol = metode === 'tanpa_konversi' ? 0 : bulatkanKeBilanganBulat(kkm, pembulatan);
   const rataRataLMKonversi =
@@ -505,16 +487,11 @@ export function hitungHasilSiswa(
       ? lmKonversiTerisi.reduce((acc, v) => acc + v, 0) / lmKonversiTerisi.length
       : nilaiKonvNol;
 
-  const aslmKonversi =
-    konversi.aslm !== null ? konversi.aslm : nilaiKonvNol;
   const asasKonversi =
     konversi.asas !== null ? konversi.asas : nilaiKonvNol;
 
   const nilaiRaporMentah =
-    (rataRataLMKonversi * persenLM +
-      aslmKonversi * persenASLM +
-      asasKonversi * persenASAS) /
-    100;
+    (rataRataLMKonversi * persenLM + asasKonversi * persenASAS) / 100;
 
   // Hasil akhir Nilai Rapor selalu bilangan bulat tanpa desimal
   const nilaiRapor = bulatkanKeBilanganBulat(nilaiRaporMentah, pembulatan);

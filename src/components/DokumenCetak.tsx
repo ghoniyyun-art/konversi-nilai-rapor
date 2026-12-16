@@ -28,7 +28,7 @@ interface DokumenCetakProps {
   mode: 'preview' | 'print';
 }
 
-const SEMUA_KUNCI = [...DAFTAR_LM, 'aslm', 'asas'] as const;
+const SEMUA_KUNCI = [...DAFTAR_LM, 'asas'] as const;
 
 export const DokumenCetak: React.FC<DokumenCetakProps> = ({
   daftarSiswa,
@@ -208,13 +208,13 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
                       IDENTITAS
                     </th>
                     <th
-                      colSpan={12}
+                      colSpan={11}
                       className="border border-slate-900 bg-slate-100 px-1 py-1 text-center"
                     >
                       NILAI ASLI
                     </th>
                     <th
-                      colSpan={12}
+                      colSpan={11}
                       className="border border-slate-900 bg-[#FEF9C3] px-1 py-1 text-center print-yellow"
                     >
                       NILAI KONVERSI
@@ -253,9 +253,6 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
                       </th>
                     ))}
                     <th className="border border-slate-900 bg-slate-100 px-0.5 py-1 text-center">
-                      ASLM
-                    </th>
-                    <th className="border border-slate-900 bg-slate-100 px-0.5 py-1 text-center">
                       ASAS
                     </th>
                     {DAFTAR_LM.map((_, i) => (
@@ -266,9 +263,6 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
                         LM{i + 1}
                       </th>
                     ))}
-                    <th className="border border-slate-900 bg-[#FEF9C3] px-0.5 py-1 text-center print-yellow">
-                      ASLM
-                    </th>
                     <th className="border border-slate-900 bg-[#FEF9C3] px-0.5 py-1 text-center print-yellow">
                       ASAS
                     </th>
@@ -432,7 +426,7 @@ export const DokumenCetak: React.FC<DokumenCetakProps> = ({
         <p className="text-slate-700">{catatanMetode}</p>
         {adaBelumLengkap && (
           <p className="italic text-slate-600">
-            Catatan (-): Nilai belum lengkap, menunggu ASLM/ASAS.
+            Catatan (-): Nilai belum lengkap, menunggu ASAS.
           </p>
         )}
       </div>

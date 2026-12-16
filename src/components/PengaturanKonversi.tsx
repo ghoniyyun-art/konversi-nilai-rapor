@@ -150,7 +150,7 @@ export const PengaturanKonversi: React.FC<PengaturanKonversiProps> = ({
                   Anggap nilai kosong = 0
                 </span>
                 <p className="text-xs text-amber-900/80">
-                  Jika nonaktif, siswa dengan ASLM/ASAS atau seluruh LM kosong berstatus &ldquo;Belum lengkap&rdquo;.
+                  Jika nonaktif, siswa dengan ASAS atau seluruh LM kosong berstatus &ldquo;Belum lengkap&rdquo;.
                 </p>
               </div>
             </label>

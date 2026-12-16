@@ -99,11 +99,6 @@ function deteksiKolomDariBarisHeader(baris: unknown[]): PetaKolom {
       }
     }
 
-    if (peta.aslm === undefined && (h === 'aslm' || h === 'uts' || h === 'sumatif tengah semester')) {
-      peta.aslm = idx;
-      return;
-    }
-
     if (peta.asas === undefined && (h === 'asas' || h === 'uas' || h === 'sumatif akhir semester')) {
       peta.asas = idx;
       return;
@@ -175,7 +170,7 @@ export function bacaWorkbookExcel(
     barisMulai = 0;
   }
 
-  const adaKolomNilai = [...DAFTAR_LM, 'aslm', 'asas'].some(
+  const adaKolomNilai = [...DAFTAR_LM, 'asas'].some(
     (k) => peta[k as KunciNilai] !== undefined
   );
 
@@ -188,7 +183,7 @@ export function bacaWorkbookExcel(
     // Lewati baris yang namanya kosong dan tidak punya nilai apapun
     const nilaiObj = buatNilaiKosong();
     let adaNilaiBaris = false;
-    for (const k of [...DAFTAR_LM, 'aslm', 'asas'] as KunciNilai[]) {
+    for (const k of [...DAFTAR_LM, 'asas'] as KunciNilai[]) {
       const colIdx = peta[k];
       if (colIdx !== undefined) {
         const v = normalisasiNilaiSel(row[colIdx]);
